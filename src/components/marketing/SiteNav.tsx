@@ -19,14 +19,11 @@ const LINKS = [
 
 export function SiteNav() {
   /*
-   * No "Log in" in the header, in any mode.
+   * Live deployments have accounts, so the header offers both ways in: "Log in"
+   * for people who have one and "Start Free" for people who do not.
    *
-   * It is still reachable at /login, and live mode still sends an
-   * unauthenticated visitor there — taking the route away would make the
-   * dashboard unreachable. This only stops the marketing site advertising it.
-   *
-   * Demo mode goes further and has no sign-up either, because it has no
-   * accounts at all. NEXT_PUBLIC_* is inlined at build time, so this is the
+   * Demo mode has neither, because it has no accounts at all — it offers the
+   * dashboard directly. NEXT_PUBLIC_* is inlined at build time, so this is the
    * same answer here as it is on the server.
    */
   const demo = isDemo()
@@ -76,15 +73,32 @@ export function SiteNav() {
           >
             {theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}
           </button>
-          {demo ? (
-            <ButtonLink href="/app" size="sm">
-              Open dashboard
-            </ButtonLink>
-          ) : (
-            <ButtonLink href="/signup" size="sm" className="hidden sm:inline-flex">
-              Start Free
-            </ButtonLink>
-          )}
+          {/*
+            Hidden on a plain wrapper rather than on the buttons themselves.
+            `hidden sm:inline-flex` on a ButtonLink fights the button's own
+            `inline-flex`: same specificity, same utility group, so which one
+            wins depends on stylesheet order rather than on intent — and it lost,
+            leaving "Start Free" in the compact header and again inside the menu.
+          */}
+          <div className="hidden items-center gap-2 sm:flex">
+            {demo ? (
+              <ButtonLink href="/app" size="sm">
+                Open dashboard
+              </ButtonLink>
+            ) : (
+              <>
+                <Link
+                  href="/login"
+                  className="rounded-xl px-3 py-2 text-[14px] font-medium text-ink transition-colors hover:bg-raised"
+                >
+                  Log in
+                </Link>
+                <ButtonLink href="/signup" size="sm">
+                  Start Free
+                </ButtonLink>
+              </>
+            )}
+          </div>
           <button
             onClick={() => setOpen((value) => !value)}
             aria-label={open ? 'Close menu' : 'Open menu'}
@@ -110,13 +124,25 @@ export function SiteNav() {
               </Link>
             ))}
             <div className="mt-2 flex gap-2">
-              <ButtonLink
-                href={demo ? '/app' : '/signup'}
-                className="flex-1"
-                onClick={() => setOpen(false)}
-              >
-                {demo ? 'Open dashboard' : 'Start Free'}
-              </ButtonLink>
+              {demo ? (
+                <ButtonLink href="/app" className="flex-1" onClick={() => setOpen(false)}>
+                  Open dashboard
+                </ButtonLink>
+              ) : (
+                <>
+                  <ButtonLink
+                    href="/login"
+                    variant="secondary"
+                    className="flex-1"
+                    onClick={() => setOpen(false)}
+                  >
+                    Log in
+                  </ButtonLink>
+                  <ButtonLink href="/signup" className="flex-1" onClick={() => setOpen(false)}>
+                    Start Free
+                  </ButtonLink>
+                </>
+              )}
             </div>
           </div>
         </div>
