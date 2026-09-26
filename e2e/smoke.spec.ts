@@ -219,19 +219,27 @@ test('an invitation link refuses rather than breaking when it means nothing', as
 })
 
 test.describe('authentication', () => {
-  test('there is no sign-in screen, because there are no accounts', async ({ page }) => {
-    // A form that accepts any password and opens the same workspace is not a
-    // sign-in. Demo mode sends you where you were going instead.
+  test('the sign-in screen renders in every mode', async ({ page }) => {
+    // It briefly did not, in demo mode, on the reasoning that a deployment with
+    // no accounts has no sign-in worth showing. The screen is part of the
+    // product being demonstrated, and a demo without it reads as a product with
+    // no way in.
     for (const path of ['/login', '/signup', '/forgot-password']) {
-      await page.goto(path)
-      await expect(page, `${path} should not stop at a login form`).toHaveURL(/\/app$/)
+      const response = await page.goto(path)
+      expect(response?.status(), `${path} should render`).toBe(200)
+      await expect(page, `${path} should not be redirected away`).toHaveURL(new RegExp(`${path}$`))
     }
   })
 
-  test('the marketing header offers the dashboard, not an account', async ({ page }) => {
+  test('the marketing header offers a way in and a way through', async ({ page }) => {
     await page.goto('/')
+    // "Log in" in every mode; the second button is what differs by mode
+    await expect(page.getByRole('link', { name: 'Log in' }).first()).toBeVisible()
     await expect(page.getByRole('link', { name: 'Open dashboard' }).first()).toBeVisible()
-    await expect(page.getByRole('link', { name: 'Log in' })).toHaveCount(0)
+
+    await page.getByRole('link', { name: 'Log in' }).first().click()
+    await page.waitForURL('**/login')
+    await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible()
   })
 
   test('the password reset landing is still reachable and never 404s', async ({ page }) => {

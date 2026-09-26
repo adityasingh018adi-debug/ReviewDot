@@ -19,12 +19,14 @@ const LINKS = [
 
 export function SiteNav() {
   /*
-   * Live deployments have accounts, so the header offers both ways in: "Log in"
-   * for people who have one and "Start Free" for people who do not.
+   * "Log in" in every mode. The sign-in screen is part of the product being
+   * demonstrated, so hiding it in demo mode made the demo look like a product
+   * with no way in — which is exactly how it was read.
    *
-   * Demo mode has neither, because it has no accounts at all — it offers the
-   * dashboard directly. NEXT_PUBLIC_* is inlined at build time, so this is the
-   * same answer here as it is on the server.
+   * The second button is the one that differs: a live deployment invites you to
+   * create an account, a demo has none to create and opens the dashboard
+   * instead. NEXT_PUBLIC_* is inlined at build time, so this is the same answer
+   * here as it is on the server.
    */
   const demo = isDemo()
   const [open, setOpen] = useState(false)
@@ -81,23 +83,15 @@ export function SiteNav() {
             leaving "Start Free" in the compact header and again inside the menu.
           */}
           <div className="hidden items-center gap-2 sm:flex">
-            {demo ? (
-              <ButtonLink href="/app" size="sm">
-                Open dashboard
-              </ButtonLink>
-            ) : (
-              <>
-                <Link
-                  href="/login"
-                  className="rounded-xl px-3 py-2 text-[14px] font-medium text-ink transition-colors hover:bg-raised"
-                >
-                  Log in
-                </Link>
-                <ButtonLink href="/signup" size="sm">
-                  Start Free
-                </ButtonLink>
-              </>
-            )}
+            <Link
+              href="/login"
+              className="rounded-xl px-3 py-2 text-[14px] font-medium text-ink transition-colors hover:bg-raised"
+            >
+              Log in
+            </Link>
+            <ButtonLink href={demo ? '/app' : '/signup'} size="sm">
+              {demo ? 'Open dashboard' : 'Start Free'}
+            </ButtonLink>
           </div>
           <button
             onClick={() => setOpen((value) => !value)}
@@ -124,25 +118,21 @@ export function SiteNav() {
               </Link>
             ))}
             <div className="mt-2 flex gap-2">
-              {demo ? (
-                <ButtonLink href="/app" className="flex-1" onClick={() => setOpen(false)}>
-                  Open dashboard
-                </ButtonLink>
-              ) : (
-                <>
-                  <ButtonLink
-                    href="/login"
-                    variant="secondary"
-                    className="flex-1"
-                    onClick={() => setOpen(false)}
-                  >
-                    Log in
-                  </ButtonLink>
-                  <ButtonLink href="/signup" className="flex-1" onClick={() => setOpen(false)}>
-                    Start Free
-                  </ButtonLink>
-                </>
-              )}
+              <ButtonLink
+                href="/login"
+                variant="secondary"
+                className="flex-1"
+                onClick={() => setOpen(false)}
+              >
+                Log in
+              </ButtonLink>
+              <ButtonLink
+                href={demo ? '/app' : '/signup'}
+                className="flex-1"
+                onClick={() => setOpen(false)}
+              >
+                {demo ? 'Open dashboard' : 'Start Free'}
+              </ButtonLink>
             </div>
           </div>
         </div>
