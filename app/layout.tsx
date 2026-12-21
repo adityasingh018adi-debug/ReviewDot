@@ -19,11 +19,12 @@ export const metadata: Metadata = {
     'Google review management',
     'multi-outlet analytics',
   ],
-  alternates: { canonical: '/' },
+  // No site-wide canonical or og:url: inherited, they told crawlers and link
+  // previews that every page without its own — /login, /signup, every /r/{code}
+  // — was the homepage. Each indexable page declares its own canonical.
   openGraph: {
     type: 'website',
     siteName: 'ReviewDot',
-    url: SITE_URL,
     title: 'ReviewDot — Turn Every Customer Experience Into a Review',
     description:
       'AI-powered customer feedback and review management for businesses with one outlet or hundreds.',
@@ -34,7 +35,15 @@ export const metadata: Metadata = {
     description:
       'AI-powered customer feedback and review management for businesses with one outlet or hundreds.',
   },
-  icons: { icon: '/favicon.svg' },
+  // Listed explicitly because setting `icons` at all switches off Next's
+  // file-based discovery of app/icon.png and app/apple-icon.png.
+  icons: {
+    icon: [
+      { url: '/favicon.svg', type: 'image/svg+xml' },
+      { url: '/icon.png', type: 'image/png', sizes: '512x512' },
+    ],
+    apple: [{ url: '/apple-icon.png', sizes: '180x180' }],
+  },
   robots: { index: true, follow: true },
 }
 

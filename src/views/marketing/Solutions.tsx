@@ -50,6 +50,7 @@ export function Solutions() {
       <section className="border-b border-line bg-surface py-16">
         <div className="container-page">
           <SectionHeading
+            as="h1"
             eyebrow="Solutions"
             title="Wherever the experience happens, that's where the code goes."
             description="The strongest feedback arrives within minutes of the experience. ReviewDot puts the ask exactly there."

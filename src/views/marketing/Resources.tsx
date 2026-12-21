@@ -40,6 +40,7 @@ export function Resources() {
       <section className="border-b border-line bg-surface py-16">
         <div className="container-page">
           <SectionHeading
+            as="h1"
             eyebrow="Resources"
             title="Everything we learned from a million scans."
             description="Practical guides for getting codes printed, scanned and acted on."

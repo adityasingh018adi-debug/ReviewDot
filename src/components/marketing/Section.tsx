@@ -16,12 +16,15 @@ export function SectionHeading({
   description,
   align = 'center',
   className,
+  as: Tag = 'h2',
 }: {
   eyebrow?: string
   title: ReactNode
   description?: ReactNode
   align?: 'center' | 'left'
   className?: string
+  /** h1 for the heading that opens a page — every page needs exactly one. */
+  as?: 'h1' | 'h2'
 }) {
   return (
     <motion.div
@@ -32,9 +35,9 @@ export function SectionHeading({
       className={cn('max-w-2xl', align === 'center' ? 'mx-auto text-center' : '', className)}
     >
       {eyebrow ? <Eyebrow className="mb-3">{eyebrow}</Eyebrow> : null}
-      <h2 className="text-balance-tight text-[30px] font-semibold leading-[1.12] text-ink sm:text-[40px]">
+      <Tag className="text-balance-tight text-[30px] font-semibold leading-[1.12] text-ink sm:text-[40px]">
         {title}
-      </h2>
+      </Tag>
       {description ? (
         <p className="mt-4 text-[15px] leading-relaxed text-muted sm:text-base">{description}</p>
       ) : null}

@@ -88,6 +88,7 @@ export function Pricing() {
       <section className="border-b border-line bg-surface py-16">
         <div className="container-page">
           <SectionHeading
+            as="h1"
             eyebrow="Pricing"
             title="Priced per outlet, not per review."
             description="Collect as much feedback as you can — you are never penalised for growing."

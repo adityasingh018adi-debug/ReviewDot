@@ -2,7 +2,8 @@ import type { Metadata } from 'next'
 import { Landing } from '@/views/marketing/Landing'
 
 export const metadata: Metadata = {
-  title: 'ReviewDot — AI Customer Review & Feedback Platform',
+  // absolute: the layout's template would otherwise append "· ReviewDot" a second time
+  title: { absolute: 'ReviewDot — AI Customer Review & Feedback Platform' },
   description:
     'Turn every customer experience into a review. Collect feedback from a QR scan, create AI-assisted reviews customers approve in their own words, and track every outlet.',
   alternates: { canonical: '/' },

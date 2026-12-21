@@ -55,6 +55,25 @@ export default {
     // with CI, and the disagreement is always discovered at the worst moment.
     ignoreDuringBuilds: false,
   },
+  /**
+   * One address for the site. www.reviewdot.in and reviewdot.in both served
+   * every page, so search engines indexed two copies and a visitor could sign
+   * in on one name and arrive on the other. Only the exact www host is matched,
+   * so localhost, previews and any other domain are untouched.
+   *
+   * If the hosting panel is ever set to redirect the bare domain to www, remove
+   * this first — the two together would loop.
+   */
+  async redirects() {
+    return [
+      {
+        source: '/:path*',
+        has: [{ type: 'host', value: 'www.reviewdot.in' }],
+        destination: 'https://reviewdot.in/:path*',
+        permanent: true,
+      },
+    ]
+  },
   async headers() {
     return [
       {
