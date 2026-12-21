@@ -20,6 +20,8 @@ migrations/0013_channels.sql        Zomato and Swiggy as review destinations
 migrations/0014_channel_reporting.sql per-channel click-throughs
 migrations/0015_product_detail.sql  richer product rows, triage counts
 migrations/0016_product_panels.sql  per-product distribution and tags
+migrations/0017_review_event_kind.sql what a review event records: opened, copied, shared
+migrations/0018_profile_backfill.sql profiles for accounts created before the signup trigger
 migrate.sh                   the runner: applies each migration once, tracked
 tests/rls_test.sql           isolation tests; every check raises on failure
 tests/auth_test.sql          signup trigger and onboarding
