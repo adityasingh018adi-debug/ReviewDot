@@ -84,6 +84,12 @@ Next.js 15 (App Router) · React 18 · TypeScript · Tailwind v4 · Supabase · 
   derived by comparing against the stored draft, for the same reason.
 - `destination_url` on a review event comes from the outlet's configured
   destinations, not from the request.
+- 1–3★ customers go to the team first and get no AI draft, but the thank-you
+  screen still offers the same public review links. Taking that offer away is
+  review gating (Google policy, FTC 16 CFR 465) — e2e pins it.
+- The demo dataset is built once per process; `keepDemoCurrent()` (called by
+  `DemoDashboardRepo`) moves it to today. Without it a server that has been up
+  for weeks shows 0 scans in every recent window.
 - Writes in this path never break the customer: they fail quietly, but through
   `attempt()` in `src/lib/observability.ts`, which records one line of
   structured JSON first. Ids and counts only — never a comment, name, email or

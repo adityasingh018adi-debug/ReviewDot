@@ -120,11 +120,10 @@ test.describe('customer experience', () => {
   })
 
   test('keeps a critical customer private, and never drafts a review for them', async ({ page }) => {
-    // This reverses what this test asserted before, on the product owner's
-    // instruction: below four stars the journey ends with the team rather than
-    // on a public platform. Worth knowing that this is review gating, which
-    // Google's review policies and the FTC's consumer-review rule both address
-    // — PUBLIC_THRESHOLD in ReviewFlow is the single line that decides it.
+    // Below four stars the feedback goes to the team first and no review is
+    // drafted. The public links are still offered afterwards: withholding them
+    // from unhappy customers would be review gating, which Google's review
+    // policies and the FTC's consumer-review rule both prohibit.
     await fresh(page, '/r/demo')
     await page.getByRole('radio', { name: '2 stars' }).click()
     await page.getByRole('button', { name: 'Next' }).click()
@@ -139,6 +138,8 @@ test.describe('customer experience', () => {
     await expect(page.getByRole('heading', { name: /Thank you/ })).toBeVisible()
     await expect(page.getByText(/nothing has been posted publicly/i)).toBeVisible()
     await expect(page.getByRole('button', { name: /Share/ })).toHaveCount(0)
+    // Not gated: the same platforms a happy customer sees, offered neutrally.
+    await expect(page.getByRole('button', { name: /Review on Google/ })).toBeVisible()
   })
 
   test('an unknown code never reveals a business', async ({ page }) => {

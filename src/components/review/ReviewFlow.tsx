@@ -35,13 +35,14 @@ import {
  * Nothing here suppresses a bad review: a customer who wants to post one can,
  * on the platform, as they always could. It is the *prompting* that stops.
  *
- * Be clear-eyed about what that is, though. Routing only happy customers to the
- * review platforms is "review gating", and it is prohibited by Google's own
- * review policies and by the FTC's rule on consumer reviews (16 CFR Part 465),
- * which covers selectively soliciting positive reviews as well as removing
- * negative ones. The threshold is one named constant precisely so that a
- * business can decide otherwise; the previous behaviour — every rating sees
- * every destination — is PUBLIC_THRESHOLD = 1.
+ * What keeps that on the right side of the rules is the thank-you screen.
+ * Routing only happy customers to the review platforms is "review gating",
+ * prohibited by Google's review policies and by the FTC's consumer-review rule
+ * (16 CFR Part 465), which covers selectively soliciting positive reviews. So
+ * the private branch still ends by offering the very same public links, neutrally
+ * and after the feedback is saved: every customer is invited to review, and
+ * nobody is handed a drafted complaint or nudged either way. Remove that offer
+ * and this flow is gating again — e2e/smoke.spec.ts holds it in place.
  *
  * Above four stars the draft is assistance, not authorship: it restates what
  * the customer wrote, they can edit every word, and nothing is published until
@@ -254,6 +255,16 @@ export function ReviewFlow({
     setChosen(destination)
     if (alsoRecord) record(destination, 'opened')
     setStep('done')
+    window.open(destination.url, '_blank', 'noopener,noreferrer')
+  }
+
+  /**
+   * 1–3★, after the thank-you: the same public links, offered without a draft.
+   * Opening one records the click and leaves the thank-you in place — there is
+   * no copied text to tell them to paste.
+   */
+  const openPublicly = (destination: Destination) => {
+    record(destination, 'opened')
     window.open(destination.url, '_blank', 'noopener,noreferrer')
   }
 
@@ -587,6 +598,27 @@ export function ReviewFlow({
                     ? `Your feedback reached the ${context.outletName} team.`
                     : `Thank you for telling us. The ${context.outletName} team will see this, and nothing has been posted publicly.`}
               </p>
+
+              {!positive && !chosen && context.destinations.length ? (
+                <div className="mt-6 w-full max-w-[280px] border-t border-line pt-4">
+                  <p className="text-[12px] leading-relaxed text-muted">
+                    You&rsquo;re also welcome to leave a public review. Entirely up to you.
+                  </p>
+                  <div className="mt-3 flex flex-wrap justify-center gap-2">
+                    {context.destinations.map((destination) => (
+                      <button
+                        key={destination.kind}
+                        type="button"
+                        onClick={() => openPublicly(destination)}
+                        className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-line bg-raised px-3 text-[12.5px] font-medium text-ink hover:border-brand-300"
+                      >
+                        {destination.kind === 'google' ? <GoogleGlyph size={13} /> : null}
+                        Review on {destination.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
             </Panel>
           ) : null}
         </AnimatePresence>
