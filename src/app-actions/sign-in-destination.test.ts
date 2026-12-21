@@ -17,8 +17,9 @@ vi.mock('next/navigation', () => ({ redirect }))
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
 
 const signInWithPassword = vi.fn()
+const resend = vi.fn()
 vi.mock('@/services/supabase.server', () => ({
-  serverClient: async () => ({ auth: { signInWithPassword } }),
+  serverClient: async () => ({ auth: { signInWithPassword, resend } }),
 }))
 
 const getMemberships = vi.fn()
@@ -106,5 +107,51 @@ describe('signInAction', () => {
     const result = await signIn({})
     expect(result.error).toMatch(/could not start a session/i)
     expect(redirect).not.toHaveBeenCalled()
+  })
+
+  describe('when Supabase refuses', () => {
+    const refuse = (error: Record<string, unknown>) =>
+      signInWithPassword.mockResolvedValue({ data: { session: null }, error })
+
+    beforeEach(() => {
+      resend.mockReset().mockResolvedValue({ error: null })
+    })
+
+    it('keeps one message for a wrong password, so accounts cannot be discovered', async () => {
+      refuse({ code: 'invalid_credentials', status: 400 })
+      await expect(signIn({})).resolves.toEqual({ error: 'Those details did not match an account.' })
+      expect(resend).not.toHaveBeenCalled()
+    })
+
+    it('says an unconfirmed address is unconfirmed, and resends the link', async () => {
+      // it used to say "did not match", which reads as a wrong password forever
+      refuse({ code: 'email_not_confirmed', status: 400 })
+      const result = await signIn({})
+      expect(result.error).toMatch(/Confirm your email address first/)
+      expect(resend).toHaveBeenCalledWith(
+        expect.objectContaining({ type: 'signup', email: 'someone@example.com' }),
+      )
+      expect(redirect).not.toHaveBeenCalled()
+    })
+
+    it('still answers when the resend itself fails', async () => {
+      refuse({ code: 'email_not_confirmed', status: 400 })
+      resend.mockImplementation(async () => {
+        throw new Error('rate limited')
+      })
+      await expect(signIn({})).resolves.toMatchObject({ error: expect.stringMatching(/Confirm your email/) })
+    })
+
+    it('tells a rate limit apart from a wrong password', async () => {
+      refuse({ code: 'over_request_rate_limit', status: 429 })
+      await expect(signIn({})).resolves.toEqual({ error: expect.stringMatching(/Too many attempts/) })
+    })
+
+    it('tells an unreachable auth server apart from a wrong password', async () => {
+      refuse({ name: 'AuthRetryableFetchError', status: 0 })
+      await expect(signIn({})).resolves.toEqual({ error: expect.stringMatching(/could not reach/) })
+      refuse({ code: 'unexpected_failure', status: 500 })
+      await expect(signIn({})).resolves.toEqual({ error: expect.stringMatching(/could not reach/) })
+    })
   })
 })

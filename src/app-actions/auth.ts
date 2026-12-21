@@ -78,8 +78,7 @@ export async function signInAction(form: FormData): Promise<AuthResult> {
   const supabase = await serverClient()
   const { data, error } = await supabase.auth.signInWithPassword({ email, password })
 
-  // One message for a wrong password and an unknown address alike.
-  if (error) return { error: 'Those details did not match an account.' }
+  if (error) return signInFailure(supabase, email, error)
 
   // Credentials accepted is not the same as signed in. The session is what the
   // cookie is written from, so redirecting to the dashboard without one lands
@@ -89,6 +88,65 @@ export async function signInAction(form: FormData): Promise<AuthResult> {
 
   revalidatePath('/', 'layout')
   redirect(await destinationAfterSignIn(data.session.user.id, field(form, 'next')))
+}
+
+type AuthFailure = { code?: string; status?: number; name?: string }
+
+/**
+ * What a failed sign-in tells the person.
+ *
+ * A wrong password and an unknown address share one message, so the form can't
+ * be used to find out who has an account. Everything else used to share it as
+ * well, and that hid the commonest live failure: someone signs up, doesn't click
+ * the confirmation link, and is told their password is wrong on every attempt.
+ * Supabase only reports `email_not_confirmed` once the password has matched, so
+ * saying so reveals nothing to someone who doesn't already know the password.
+ * In that case the confirmation link is sent again too, because it was probably
+ * lost to a spam folder or the default mailer's hourly limit.
+ *
+ * Logged by code and status only, never the address.
+ */
+async function signInFailure(
+  supabase: Awaited<ReturnType<typeof serverClient>>,
+  email: string,
+  error: AuthFailure,
+): Promise<AuthResult> {
+  console.log(
+    JSON.stringify({ level: 'info', scope: 'auth.sign_in_failed', code: error.code ?? null, status: error.status ?? null }),
+  )
+
+  if (error.code === 'email_not_confirmed') {
+    try {
+      await supabase.auth.resend({
+        type: 'signup',
+        email,
+        options: { emailRedirectTo: absoluteUrl('/auth/callback?next=%2Fapp') },
+      })
+    } catch {
+      // a failed resend changes nothing about what to tell them
+    }
+    return {
+      error:
+        'Confirm your email address first. We have sent you a new confirmation link — check your inbox and spam folder.',
+    }
+  }
+
+  if (
+    error.code === 'over_request_rate_limit' ||
+    error.code === 'over_email_send_rate_limit' ||
+    error.status === 429
+  ) {
+    return { error: 'Too many attempts. Please wait a few minutes and try again.' }
+  }
+
+  // The library marks a request that never got an answer as a retryable fetch
+  // error with status 0; 5xx means the auth server failed. Neither says anything
+  // about the password.
+  if (error.name === 'AuthRetryableFetchError' || error.status === 0 || (error.status ?? 0) >= 500) {
+    return { error: 'We could not reach the sign-in service. Please try again in a moment.' }
+  }
+
+  return { error: 'Those details did not match an account.' }
 }
 
 /**
