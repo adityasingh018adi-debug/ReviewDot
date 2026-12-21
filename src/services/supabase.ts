@@ -2,6 +2,7 @@ import { createBrowserClient } from '@supabase/ssr'
 import { sessionCookieDomain } from '@/lib/cookie-domain'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { appMode, isDemo, isLive, type AppMode } from '@/lib/app-mode'
+import { normalizeSupabaseUrl } from '@/lib/supabase-url'
 
 /**
  * Supabase, browser side.
@@ -14,7 +15,9 @@ import { appMode, isDemo, isLive, type AppMode } from '@/lib/app-mode'
  * cannot import without the build failing.
  */
 
-export const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL ?? ''
+// Read as a literal so Next inlines it; normalized because the dashboard's REST
+// URL, pasted here by mistake, broke every sign-in (see supabase-url.ts).
+export const SUPABASE_URL = normalizeSupabaseUrl(process.env.NEXT_PUBLIC_SUPABASE_URL)
 export const SUPABASE_ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? ''
 
 export { appMode, isDemo, isLive }

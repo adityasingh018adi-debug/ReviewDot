@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { cookies, headers } from 'next/headers'
 import { appMode } from '@/lib/app-mode'
 import { BUILD_LABEL } from '@/lib/build-info'
+import { supabaseUrlShape } from '@/lib/supabase-url'
 
 /**
  * What this deployment actually is, from the outside.
@@ -35,6 +36,8 @@ export async function GET() {
       mode: appMode(),
       env: {
         NEXT_PUBLIC_SUPABASE_URL: set('NEXT_PUBLIC_SUPABASE_URL'),
+        // 'corrected' means the value carries a path (e.g. /rest/v1) the app strips
+        supabaseUrlShape: supabaseUrlShape(process.env.NEXT_PUBLIC_SUPABASE_URL),
         NEXT_PUBLIC_SUPABASE_ANON_KEY: set('NEXT_PUBLIC_SUPABASE_ANON_KEY'),
         SUPABASE_SERVICE_ROLE_KEY: set('SUPABASE_SERVICE_ROLE_KEY'),
         ANTHROPIC_API_KEY: set('ANTHROPIC_API_KEY'),

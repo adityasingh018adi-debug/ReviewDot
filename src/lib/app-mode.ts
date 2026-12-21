@@ -16,6 +16,8 @@
  * the difference between a demo switch and an authentication bypass.
  */
 
+import { normalizeSupabaseUrl } from './supabase-url'
+
 export type AppMode = 'live' | 'demo' | 'unconfigured'
 
 export type ModeEnv = {
@@ -38,7 +40,7 @@ export function resolveMode(env: ModeEnv): AppMode {
  */
 export function modeEnv(): ModeEnv {
   return {
-    supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL || undefined,
+    supabaseUrl: normalizeSupabaseUrl(process.env.NEXT_PUBLIC_SUPABASE_URL) || undefined,
     supabaseAnonKey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || undefined,
     demoFlag: process.env.NEXT_PUBLIC_DEMO_MODE || undefined,
   }

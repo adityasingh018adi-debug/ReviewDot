@@ -4,6 +4,7 @@ import { resolveMode } from '@/lib/app-mode'
 import { isProtectedPath, isSignedOutOnlyPath } from '@/lib/routes'
 import { classifyAuth } from '@/lib/auth-outcome'
 import { sessionCookieDomain } from '@/lib/cookie-domain'
+import { normalizeSupabaseUrl } from '@/lib/supabase-url'
 
 /**
  * The authentication gate.
@@ -24,7 +25,7 @@ import { sessionCookieDomain } from '@/lib/cookie-domain'
 
 function mode() {
   return resolveMode({
-    supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL || undefined,
+    supabaseUrl: normalizeSupabaseUrl(process.env.NEXT_PUBLIC_SUPABASE_URL) || undefined,
     supabaseAnonKey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || undefined,
     demoFlag: process.env.NEXT_PUBLIC_DEMO_MODE || undefined,
   })
@@ -75,7 +76,7 @@ export async function middleware(request: NextRequest) {
   const domain = sessionCookieDomain(request.headers.get('host'))
 
   const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    normalizeSupabaseUrl(process.env.NEXT_PUBLIC_SUPABASE_URL),
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
       // Without this the cookie is host-only, so reviewdot.in and
