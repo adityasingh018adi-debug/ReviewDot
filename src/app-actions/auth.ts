@@ -59,7 +59,7 @@ export async function signUpAction(form: FormData): Promise<AuthResult> {
     },
   })
 
-  if (error) return { error: error.message }
+  if (error) return signUpFailure(error)
 
   // A confirmed session means email confirmation is off; otherwise they have
   // mail waiting. The profile row is created by the database trigger either way.
@@ -90,7 +90,37 @@ export async function signInAction(form: FormData): Promise<AuthResult> {
   redirect(await destinationAfterSignIn(data.session.user.id, field(form, 'next')))
 }
 
-type AuthFailure = { code?: string; status?: number; name?: string }
+type AuthFailure = { code?: string; status?: number; name?: string; message?: string }
+
+/**
+ * What a failed sign-up tells the person.
+ *
+ * It used to pass Supabase's raw text through, so the first thing a new
+ * customer saw on a fresh project was "email rate limit exceeded". Supabase's
+ * built-in mailer allows only a few confirmation emails an hour per project, and
+ * a live test on reviewdot.in hit that after one sign-up. That one is a problem
+ * on our side, not theirs, and should read like it. Validation messages (a bad
+ * address, a weak password) are still Supabase's own, because they're accurate
+ * and about what the person typed.
+ */
+function signUpFailure(error: AuthFailure): AuthResult {
+  console.log(
+    JSON.stringify({ level: 'info', scope: 'auth.sign_up_failed', code: error.code ?? null, status: error.status ?? null }),
+  )
+  if (error.code === 'over_email_send_rate_limit') {
+    return {
+      error:
+        'We could not send your confirmation email just now — too many have gone out recently. Please try again in an hour.',
+    }
+  }
+  if (error.code === 'over_request_rate_limit' || error.status === 429) {
+    return { error: 'Too many attempts. Please wait a few minutes and try again.' }
+  }
+  if (error.name === 'AuthRetryableFetchError' || error.status === 0 || (error.status ?? 0) >= 500) {
+    return { error: 'We could not reach the sign-up service. Please try again in a moment.' }
+  }
+  return { error: error.message || 'Could not create the account. Please try again.' }
+}
 
 /**
  * What a failed sign-in tells the person.
