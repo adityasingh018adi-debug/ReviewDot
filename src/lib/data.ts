@@ -33,11 +33,18 @@ const between = (min: number, max: number) => min + rand() * (max - min)
 const intBetween = (min: number, max: number) => Math.floor(between(min, max + 1))
 
 const DAY = 86_400_000
-const TODAY = (() => {
+
+function startOfToday(): Date {
   const d = new Date()
   d.setHours(0, 0, 0, 0)
   return d
-})()
+}
+
+/**
+ * The day the dataset ends on. Generated relative to it, then moved forward by
+ * keepDemoCurrent() — see there for why it cannot simply stay put.
+ */
+let TODAY = startOfToday()
 
 /** ISO timestamp `daysAgo` days back, at a plausible hour of the day. */
 function timestamp(daysAgo: number): string {
@@ -742,3 +749,43 @@ export const teamMembers = [
   { id: 'usr-4', name: 'Sara Dsouza', email: 'sara@loveandlatte.in', role: 'Outlet Manager', outlet: 'Lower Parel' },
   { id: 'usr-5', name: 'Dev Kapoor', email: 'dev@loveandlatte.in', role: 'Analyst', outlet: 'All outlets' },
 ]
+
+/* ------------------------------------------------------------------ *
+ * Keeping the demo on today's date
+ * ------------------------------------------------------------------ */
+
+const shiftIso = (iso: string, ms: number) => new Date(new Date(iso).getTime() + ms).toISOString()
+const shiftDay = (key: string, days: number) =>
+  new Date(Date.parse(`${key}T00:00:00Z`) + days * DAY).toISOString().slice(0, 10)
+
+/**
+ * Move the whole dataset forward to end on today.
+ *
+ * The data is generated once, relative to the day the module loaded. In a
+ * browser that is the day of the page load, so it is always current. On a
+ * server it is the day the Node process started — and a hosting platform keeps
+ * that process up for weeks. The figures are then read against the real
+ * today, so the 30-day window slides past the end of the data and the demo
+ * dashboard reports 0 scans, 0 reviews, to every visitor.
+ *
+ * Every timestamp moves by the same whole number of days, in place, so the
+ * shape of the data — and the reference figures data.test.ts pins — is exactly
+ * what it was on the day it was generated. Cheap when nothing changed: one date
+ * comparison.
+ */
+export function keepDemoCurrent(now: Date = new Date()): void {
+  const today = new Date(now)
+  today.setHours(0, 0, 0, 0)
+  const days = Math.round((today.getTime() - TODAY.getTime()) / DAY)
+  if (days <= 0) return
+
+  const ms = days * DAY
+  for (const entry of entries) entry.createdAt = shiftIso(entry.createdAt, ms)
+  for (const event of scanEvents) event.createdAt = shiftIso(event.createdAt, ms)
+  for (const customer of customers) customer.lastSeen = shiftIso(customer.lastSeen, ms)
+  for (const qr of qrCodes) qr.createdAt = shiftIso(qr.createdAt, ms)
+  for (const campaign of campaigns) campaign.startedAt = shiftIso(campaign.startedAt, ms)
+  for (const point of scanSeries) point.date = shiftDay(point.date, days)
+
+  TODAY = today
+}

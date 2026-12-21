@@ -92,8 +92,8 @@ export function DashboardLive({
       {nothingYet ? (
         <Card>
           <Empty
-            title="No scans yet"
-            detail="Once a customer scans one of your codes, everything on this page fills in. Nothing here is illustrative — it is all your own data."
+            title="No scans in this period"
+            detail="When a customer scans one of your codes, this page fills in with what they told you. If your codes are already out, try a longer date range."
             action={
               <Link
                 href="/app/campaigns"

@@ -12,6 +12,7 @@ import {
   business,
   customers as demoCustomers,
   isPositiveTag,
+  keepDemoCurrent,
   outletById,
   outlets as demoOutlets,
   products as demoProducts,
@@ -59,6 +60,11 @@ import {
  * not be against a table, which is why the live implementation does not do it.
  */
 export class DemoDashboardRepo implements DashboardRepo {
+  /** A long-running server would otherwise serve the dataset of the day it started. */
+  constructor() {
+    keepDemoCurrent()
+  }
+
   private toMetricsScope(scope: DashboardScope): Scope {
     return { range: scope.range, outletId: scope.outletId ?? 'all' }
   }
