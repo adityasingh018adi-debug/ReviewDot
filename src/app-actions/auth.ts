@@ -17,7 +17,12 @@ import { absoluteUrl, safeNextPath } from '@/lib/site-url'
  * did not match" leak nothing to someone probing for registered addresses.
  */
 
-export type AuthResult = { error?: string; notice?: string }
+export type AuthResult = {
+  error?: string
+  notice?: string
+  /** Email-code sign-in: a code is on its way, so the form moves to the code step. */
+  sent?: boolean
+}
 
 const NOT_CONFIGURED: AuthResult = {
   error: 'Accounts are not available on this deployment yet.',
@@ -210,6 +215,102 @@ async function destinationAfterSignIn(userId: string, requested: string): Promis
   if (!memberships) return '/app'
 
   return memberships.length ? '/app' : '/onboarding'
+}
+
+/* ------------------------------------------------------------ email code */
+
+/**
+ * Sign in, or sign up, with a one-time code sent by email.
+ *
+ * One flow for both: Supabase creates the account if the address is new, and
+ * entering the code proves the person owns the address. That stands in for the
+ * separate confirmation email, which was where sign-ups got stuck.
+ * `app_accept_invite()` trusts profiles.email, so proof of ownership is what
+ * keeps a team invitation for one address from being accepted by someone who
+ * merely typed it.
+ *
+ * The answer is the same whether or not the address already had an account, so
+ * the form can't be used to find out who is registered.
+ *
+ * The email template has to contain {{ .Token }} for a code to appear in it.
+ * Supabase's defaults send only a link, which also works: it lands on
+ * /auth/callback, the same place a Google sign-in does.
+ */
+export async function requestEmailCodeAction(form: FormData): Promise<AuthResult> {
+  if (!isSupabaseConfigured()) return NOT_CONFIGURED
+
+  const email = field(form, 'email').toLowerCase()
+  if (!email || !email.includes('@')) return { error: 'Enter a valid email address.' }
+  const fullName = field(form, 'fullName')
+  const next = safeNextPath(field(form, 'next'), '')
+
+  const supabase = await serverClient()
+  const { error } = await supabase.auth.signInWithOtp({
+    email,
+    options: {
+      shouldCreateUser: true,
+      data: fullName ? { full_name: fullName } : undefined,
+      emailRedirectTo: absoluteUrl(`/auth/callback${next ? `?next=${encodeURIComponent(next)}` : ''}`),
+    },
+  })
+
+  if (error) {
+    console.log(
+      JSON.stringify({ level: 'info', scope: 'auth.code_request_failed', code: error.code ?? null, status: error.status ?? null }),
+    )
+    if (error.code === 'over_email_send_rate_limit') {
+      return {
+        error:
+          'We could not send a code just now — too many emails have gone out recently. Please try again later.',
+      }
+    }
+    if (error.code === 'over_request_rate_limit' || error.status === 429) {
+      return { error: 'Please wait a minute before asking for another code.' }
+    }
+    if (error.code === 'email_address_invalid' || error.code === 'validation_failed') {
+      return { error: 'Enter a valid email address.' }
+    }
+    if (error.code === 'signup_disabled' || error.code === 'otp_disabled' || error.code === 'email_provider_disabled') {
+      return { error: 'Signing in by email code is not switched on yet. Use Google or a password for now.' }
+    }
+    return { error: 'We could not send a code just now. Please try again in a moment.' }
+  }
+
+  return { sent: true, notice: `We sent a sign-in code to ${email}. It may take a minute to arrive.` }
+}
+
+/** Checks the code from the email and starts the session. */
+export async function verifyEmailCodeAction(form: FormData): Promise<AuthResult> {
+  if (!isSupabaseConfigured()) return NOT_CONFIGURED
+
+  const email = field(form, 'email').toLowerCase()
+  // People paste codes with spaces or dashes in them; only the digits count.
+  const token = field(form, 'token').replace(/\D/g, '')
+  if (!email) return { error: 'Enter your email address first.' }
+  if (token.length < 6 || token.length > 10) return { error: 'Enter the code from the email.' }
+
+  const supabase = await serverClient()
+  const { data, error } = await supabase.auth.verifyOtp({ email, token, type: 'email' })
+
+  if (error) {
+    console.log(
+      JSON.stringify({ level: 'info', scope: 'auth.code_verify_failed', code: error.code ?? null, status: error.status ?? null }),
+    )
+    if (error.code === 'over_request_rate_limit' || error.status === 429) {
+      return { error: 'Too many attempts. Please wait a few minutes and try again.' }
+    }
+    if (error.name === 'AuthRetryableFetchError' || error.status === 0 || (error.status ?? 0) >= 500) {
+      return { error: 'We could not reach the sign-in service. Please try again in a moment.' }
+    }
+    return { error: 'That code is wrong or has expired. Check the latest email, or send a new code.' }
+  }
+
+  // As with a password: a verified code without a session would land on a page
+  // that bounces straight back here.
+  if (!data.session) return { error: 'Could not start a session. Please try again.' }
+
+  revalidatePath('/', 'layout')
+  redirect(await destinationAfterSignIn(data.session.user.id, field(form, 'next')))
 }
 
 export async function signOutAction(): Promise<void> {

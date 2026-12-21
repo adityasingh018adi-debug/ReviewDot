@@ -44,6 +44,12 @@ Next.js 15 (App Router) · React 18 · TypeScript · Tailwind v4 · Supabase · 
   people with no account, and the API routes that require one call
   `getWorkspaceSession()` themselves. `middleware-matcher.test.ts` fails if a
   rule is added to `routes.ts` without a matcher entry to run it.
+- Sign-in leads with an **emailed one-time code** (`requestEmailCodeAction` →
+  `verifyEmailCodeAction`); Google and password stay available. A new address
+  gets an account, and entering the code proves ownership — which
+  `app_accept_invite()` relies on, since it trusts `profiles.email`. Don't add a
+  path that creates confirmed accounts server-side without that proof. The
+  Supabase email templates must contain `{{ .Token }}` for a code to appear.
 - Authorize on `auth.getUser()`, never `getSession()` — the latter only decodes
   a cookie the client can write.
 - `profiles` is filled by an `on auth.users` trigger and onboarding goes through

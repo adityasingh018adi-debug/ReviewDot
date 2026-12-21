@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { AlertCircle, ArrowRight, Check, Info } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Field, Input } from '@/components/ui/Field'
@@ -12,11 +12,13 @@ import { TableCard } from '@/components/qr/TableCard'
 import { demoQR } from '@/lib/data'
 import type { AppMode } from '@/lib/app-mode'
 import {
+  requestEmailCodeAction,
   requestPasswordResetAction,
   signInAction,
   signInWithGoogleAction,
   signUpAction,
   updatePasswordAction,
+  verifyEmailCodeAction,
   type AuthResult,
 } from '@/app-actions/auth'
 
@@ -148,7 +150,7 @@ function Divider() {
 }
 
 /** Shared submit plumbing: call the action, show whatever it says. */
-function useAction(action: (form: FormData) => Promise<AuthResult>) {
+function useAction(action: (form: FormData) => Promise<AuthResult>, onOutcome?: (outcome: AuthResult) => void) {
   const [result, setResult] = useState<AuthResult>({})
   const [pending, setPending] = useState(false)
 
@@ -160,7 +162,10 @@ function useAction(action: (form: FormData) => Promise<AuthResult>) {
     try {
       // A successful action redirects, in which case this never resolves.
       const outcome = await action(form)
-      if (outcome) setResult(outcome)
+      if (outcome) {
+        setResult(outcome)
+        onOutcome?.(outcome)
+      }
     } catch {
       setResult({ error: 'Something went wrong. Please try again.' })
     } finally {
@@ -169,6 +174,146 @@ function useAction(action: (form: FormData) => Promise<AuthResult>) {
   }
 
   return { result, pending, onSubmit }
+}
+
+/* ------------------------------------------------------------- email code */
+
+const RESEND_AFTER_SECONDS = 60
+
+/**
+ * Sign in with a code sent by email. Two steps on one screen: the address, then
+ * the code. A new address gets an account, so the same form serves sign-up.
+ *
+ * The address is carried into the code step as a hidden field, because the
+ * server has to check the code against the address it was sent to.
+ */
+function EmailCodeForm({
+  next,
+  askName = false,
+  cta,
+}: {
+  next?: string
+  askName?: boolean
+  cta: string
+}) {
+  const [step, setStep] = useState<'email' | 'code'>('email')
+  const [email, setEmail] = useState('')
+  const [wait, setWait] = useState(0)
+  const request = useAction(requestEmailCodeAction, (outcome) => {
+    if (outcome.sent) {
+      setStep('code')
+      setWait(RESEND_AFTER_SECONDS)
+    }
+  })
+  const verify = useAction(verifyEmailCodeAction)
+
+  useEffect(() => {
+    if (wait <= 0) return
+    const timer = setTimeout(() => setWait((seconds) => seconds - 1), 1000)
+    return () => clearTimeout(timer)
+  }, [wait])
+
+  if (step === 'email') {
+    return (
+      <form className="space-y-4" onSubmit={request.onSubmit}>
+        <input type="hidden" name="next" value={next ?? ''} />
+        {askName ? (
+          <Field label="Your name">
+            <Input name="fullName" autoComplete="name" required />
+          </Field>
+        ) : null}
+        <Field label="Work email">
+          <Input
+            type="email"
+            name="email"
+            autoComplete="email"
+            required
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+          />
+        </Field>
+        <Notice result={request.result} />
+        <Button type="submit" className="w-full" disabled={request.pending}>
+          {request.pending ? 'Sending code…' : cta} <ArrowRight size={16} />
+        </Button>
+      </form>
+    )
+  }
+
+  return (
+    <div className="space-y-4">
+      <form className="space-y-4" onSubmit={verify.onSubmit}>
+        <input type="hidden" name="next" value={next ?? ''} />
+        <input type="hidden" name="email" value={email} />
+        <p role="status" className="flex items-start gap-2 text-[13px] leading-relaxed text-ink-soft">
+          <Check size={15} className="mt-0.5 shrink-0 text-accent" />
+          <span>
+            We sent a code to <strong className="font-medium text-ink">{email}</strong>. Check your inbox and
+            spam folder.
+          </span>
+        </p>
+        <Field label="Sign-in code">
+          <Input
+            name="token"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            placeholder="6-digit code"
+            pattern="[0-9 -]{6,14}"
+            maxLength={14}
+            autoFocus
+            required
+            className="text-center text-[18px] tracking-[0.3em]"
+          />
+        </Field>
+        <Notice result={verify.result} />
+        <Button type="submit" className="w-full" disabled={verify.pending}>
+          {verify.pending ? 'Checking…' : 'Continue'} <ArrowRight size={16} />
+        </Button>
+      </form>
+
+      <div className="flex items-center justify-between gap-3 text-[13px]">
+        <button
+          type="button"
+          className="min-h-11 text-muted hover:text-ink"
+          onClick={() => {
+            setStep('email')
+            setWait(0)
+          }}
+        >
+          Use a different email
+        </button>
+        <form onSubmit={request.onSubmit}>
+          <input type="hidden" name="email" value={email} />
+          <input type="hidden" name="next" value={next ?? ''} />
+          <button
+            type="submit"
+            disabled={wait > 0 || request.pending}
+            className="min-h-11 font-medium text-accent hover:underline disabled:cursor-default disabled:text-faint disabled:no-underline"
+          >
+            {wait > 0 ? `Resend code in ${wait}s` : request.pending ? 'Sending…' : 'Resend code'}
+          </button>
+        </form>
+      </div>
+      {request.result.error ? <Notice result={{ error: request.result.error }} /> : null}
+    </div>
+  )
+}
+
+/** A password form, one click away for people who prefer one. */
+function PasswordOption({ label, children }: { label: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false)
+  if (!open) {
+    return (
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="block min-h-11 text-[13px] text-muted hover:text-ink"
+      >
+        {label}
+      </button>
+    )
+  }
+  return <div className="space-y-4 border-t border-line pt-4">{children}</div>
 }
 
 /* ------------------------------------------------------------------ login */
@@ -229,22 +374,25 @@ export function Login({ mode, next }: Props) {
     <AuthShell title="Welcome back" subtitle="Log in to your ReviewDot workspace." footer={footer}>
       <GoogleButton next={next} />
       <Divider />
-      <form className="space-y-4" onSubmit={onSubmit}>
-        <input type="hidden" name="next" value={next ?? '/app'} />
-        <Field label="Work email">
-          <Input type="email" name="email" autoComplete="email" required />
-        </Field>
-        <Field label="Password">
-          <Input type="password" name="password" autoComplete="current-password" required />
-        </Field>
-        <Notice result={result} />
-        <Button type="submit" className="w-full" disabled={pending}>
-          {pending ? 'Logging in…' : 'Log in'} <ArrowRight size={16} />
-        </Button>
-      </form>
-      <Link href="/forgot-password" className="block text-[13px] text-muted hover:text-ink">
-        Forgot your password?
-      </Link>
+      <EmailCodeForm next={next} cta="Email me a sign-in code" />
+      <PasswordOption label="Log in with a password instead">
+        <form className="space-y-4" onSubmit={onSubmit}>
+          <input type="hidden" name="next" value={next ?? '/app'} />
+          <Field label="Work email">
+            <Input type="email" name="email" autoComplete="email" required />
+          </Field>
+          <Field label="Password">
+            <Input type="password" name="password" autoComplete="current-password" required />
+          </Field>
+          <Notice result={result} />
+          <Button type="submit" variant="secondary" className="w-full" disabled={pending}>
+            {pending ? 'Logging in…' : 'Log in with password'} <ArrowRight size={16} />
+          </Button>
+        </form>
+        <Link href="/forgot-password" className="block text-[13px] text-muted hover:text-ink">
+          Forgot your password?
+        </Link>
+      </PasswordOption>
     </AuthShell>
   )
 }
@@ -311,24 +459,31 @@ export function Signup({ mode, next }: Props) {
     <AuthShell title="Start free" subtitle={subtitle} footer={footer}>
       <GoogleButton next={next ?? '/onboarding'} />
       <Divider />
-      <form className="space-y-4" onSubmit={onSubmit}>
-        {/* Someone arriving from an invitation joins a workspace that already
-            exists, so they must not be sent to onboarding to create another. */}
-        <input type="hidden" name="next" value={next ?? '/onboarding'} />
-        <Field label="Your name">
-          <Input name="fullName" autoComplete="name" required />
-        </Field>
-        <Field label="Work email">
-          <Input type="email" name="email" autoComplete="email" required />
-        </Field>
-        <Field label="Password" hint="At least 8 characters.">
-          <Input type="password" name="password" autoComplete="new-password" minLength={8} required />
-        </Field>
-        <Notice result={result} />
-        <Button type="submit" className="w-full" disabled={pending}>
-          {pending ? 'Creating…' : 'Create account'} <ArrowRight size={16} />
-        </Button>
-      </form>
+      {/* No `next` unless one was given: after the code, an account with no
+          workspace goes to onboarding by itself, and an invitation's `next`
+          must win so an invited person joins rather than creating a second
+          business. */}
+      <EmailCodeForm next={next} askName cta="Email me a code to start" />
+      <PasswordOption label="Sign up with a password instead">
+        <form className="space-y-4" onSubmit={onSubmit}>
+          {/* Someone arriving from an invitation joins a workspace that already
+              exists, so they must not be sent to onboarding to create another. */}
+          <input type="hidden" name="next" value={next ?? '/onboarding'} />
+          <Field label="Your name">
+            <Input name="fullName" autoComplete="name" required />
+          </Field>
+          <Field label="Work email">
+            <Input type="email" name="email" autoComplete="email" required />
+          </Field>
+          <Field label="Password" hint="At least 8 characters.">
+            <Input type="password" name="password" autoComplete="new-password" minLength={8} required />
+          </Field>
+          <Notice result={result} />
+          <Button type="submit" variant="secondary" className="w-full" disabled={pending}>
+            {pending ? 'Creating…' : 'Create account with password'} <ArrowRight size={16} />
+          </Button>
+        </form>
+      </PasswordOption>
       <p className="text-[12px] leading-relaxed text-faint">
         By creating an account you agree to the ReviewDot terms. No card required.
       </p>
