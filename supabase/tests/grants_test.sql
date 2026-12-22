@@ -1,0 +1,68 @@
+-- Table privileges for the API roles, as 0019 states them.
+--
+-- Unlike the other test files this one grants nothing itself: it checks what
+-- the migrations leave behind, on a database with no default privileges
+-- (reviewdot.in's Supabase project has those switched off, which is how every
+-- dashboard page came to fail with "permission denied").
+--   psql -d reviewdot -v ON_ERROR_STOP=1 -f supabase/tests/grants_test.sql
+
+\set QUIET on
+begin;
+
+create or replace function assert(condition boolean, label text)
+returns void language plpgsql as $$
+begin
+  if not condition then
+    raise exception 'FAILED: %', label;
+  end if;
+  raise notice 'ok  %', label;
+end;
+$$;
+
+-- Broad grants are only safe on tables that have row level security.
+select assert(
+  not exists (
+    select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace
+    where n.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity
+  ),
+  'every table in public has row level security'
+);
+
+-- signed-in users: what the dashboard reads and writes
+select assert(has_table_privilege('authenticated', 'organization_members', 'select'), 'authenticated reads memberships');
+select assert(has_table_privilege('authenticated', 'organizations', 'select'), 'authenticated reads organizations');
+select assert(has_table_privilege('authenticated', 'profiles', 'select'), 'authenticated reads profiles');
+select assert(has_table_privilege('authenticated', 'outlets', 'insert'), 'authenticated creates outlets');
+select assert(has_table_privilege('authenticated', 'qr_campaigns', 'update'), 'authenticated edits campaigns');
+select assert(has_table_privilege('authenticated', 'customer_feedback', 'select'), 'authenticated reads feedback');
+
+-- triage stays column-limited (0005)
+select assert(has_column_privilege('authenticated', 'customer_feedback', 'status', 'update'), 'triage may set status');
+select assert(has_column_privilege('authenticated', 'customer_feedback', 'assigned_to', 'update'), 'triage may assign');
+select assert(not has_column_privilege('authenticated', 'customer_feedback', 'comment', 'update'), 'triage may not rewrite a comment');
+select assert(not has_column_privilege('authenticated', 'customer_feedback', 'rating', 'update'), 'triage may not change a rating');
+
+-- counters and the ledger stay closed
+select assert(not has_table_privilege('authenticated', 'rate_limits', 'select'), 'authenticated cannot read rate limits');
+select assert(not has_table_privilege('anon', 'rate_limits', 'select'), 'anon cannot read rate limits');
+select assert(
+  to_regclass('public.schema_migrations') is null
+    or not has_table_privilege('authenticated', 'schema_migrations', 'select'),
+  'authenticated cannot read the ledger'
+);
+
+-- anon: the public insert policies, nothing to read
+select assert(has_table_privilege('anon', 'customer_feedback', 'insert'), 'anon may leave feedback');
+select assert(not has_table_privilege('anon', 'customer_feedback', 'select'), 'anon cannot read feedback');
+select assert(not has_table_privilege('anon', 'organization_members', 'select'), 'anon cannot read memberships');
+select assert(not has_table_privilege('anon', 'profiles', 'select'), 'anon cannot read profiles');
+
+-- the server's own client, for the scan path and background jobs
+select assert(has_table_privilege('service_role', 'qr_campaigns', 'select'), 'service_role resolves a scan code');
+select assert(has_table_privilege('service_role', 'qr_scans', 'insert'), 'service_role records a scan');
+select assert(has_table_privilege('service_role', 'review_events', 'insert'), 'service_role records a review click');
+select assert(has_function_privilege('service_role', 'app_rate_limit(text, integer, integer)', 'execute'), 'service_role counts rate limits');
+select assert(has_function_privilege('service_role', 'app_record_usage(uuid, text, integer)', 'execute'), 'service_role meters usage');
+select assert(not has_function_privilege('authenticated', 'app_rate_limit(text, integer, integer)', 'execute'), 'authenticated cannot touch rate limits');
+
+rollback;

@@ -71,6 +71,13 @@ Next.js 15 (App Router) · React 18 · TypeScript · Tailwind v4 · Supabase · 
   the date rolls over, which makes React discard the whole server tree.
 - Migrations are tracked in `schema_migrations` with a checksum. Never edit one
   that has run — the runner will refuse it. Write a new one.
+- **Table privileges are granted explicitly** (`0019_table_grants.sql`), never
+  left to Supabase's default privileges. reviewdot.in's project has those off,
+  and with no grant every dashboard page failed with "permission denied for
+  table organization_members" before RLS was even consulted. A new table grants
+  its own access in the migration that creates it. The `supabase/tests` files
+  grant themselves broad access at the top; `grants_test.sql` deliberately
+  doesn't, so it is the one that notices a missing grant.
 - Row level security cannot restrict columns. Where a policy needs to allow
   updating some fields and not others (feedback triage), that is a column
   `GRANT`, not a policy.
@@ -244,5 +251,5 @@ npm run lint
 npm test           # Vitest
 npm run test:e2e   # Playwright (builds and starts the app itself)
 npm run db:migrate # apply outstanding migrations (tracked, once each)
-npm run db:test    # 231 database checks: isolation, auth, policy, flow, reporting, limits, team, channels
+npm run db:test    # 255 database checks: isolation, auth, policy, flow, reporting, limits, team, channels, grants
 ```

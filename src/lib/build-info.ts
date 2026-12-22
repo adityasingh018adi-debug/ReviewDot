@@ -6,4 +6,4 @@
  * project several rounds of debugging a fault that had already been fixed.
  * /api/health reports it.
  */
-export const BUILD_LABEL = 'email-code'
+export const BUILD_LABEL = 'table-grants'
