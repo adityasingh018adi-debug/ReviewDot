@@ -1,10 +1,11 @@
 'use client'
 
 import { useState, type FormEvent } from 'react'
-import { Archive, Check, Copy, Download, Pause, Play, Plus } from 'lucide-react'
+import { Archive, Check, Copy, Download, MessageCircle, Pause, Play, Plus } from 'lucide-react'
+import { feedbackInvite, whatsappShareUrl } from '@/lib/whatsapp'
 import { Card } from '@/components/ui/Card'
 import { PageHeader } from '@/components/layout/PageHeader'
-import { Button } from '@/components/ui/Button'
+import { Button, ButtonLink } from '@/components/ui/Button'
 import { Field, Input, Select } from '@/components/ui/Field'
 import { Badge } from '@/components/ui/Badge'
 import { Empty } from '@/components/ui/Empty'
@@ -184,6 +185,14 @@ function CampaignCard({
         <Button size="sm" variant="secondary" onClick={() => copy(url)}>
           {copied ? <Check size={14} /> : <Copy size={14} />} {copied ? 'Copied' : 'Copy link'}
         </Button>
+        <ButtonLink
+          size="sm"
+          variant="secondary"
+          external
+          href={whatsappShareUrl(feedbackInvite(campaign.outletName ?? 'us', url))}
+        >
+          <MessageCircle size={14} /> WhatsApp
+        </ButtonLink>
         {canManage ? (
           <>
             <Button size="sm" variant="secondary" onClick={onEdit}>

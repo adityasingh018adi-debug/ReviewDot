@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import { useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { ArrowRight, Check, Copy, Loader2, PenLine, Pencil, RefreshCw, Sparkles } from 'lucide-react'
@@ -391,9 +392,15 @@ export function ReviewFlow({
             {context.placement ? ` · ${context.placement}` : ''}
           </p>
         </div>
-        <span className="shrink-0 rounded-full border border-line px-2.5 py-1 text-[10px] font-medium uppercase tracking-[0.14em] text-faint">
+        <Link
+          href="/privacy"
+          target="_blank"
+          rel="noopener"
+          title="How ReviewDot handles your feedback"
+          className="shrink-0 rounded-full border border-line px-2.5 py-1 text-[10px] font-medium uppercase tracking-[0.14em] text-faint hover:text-ink"
+        >
           ReviewDot
-        </span>
+        </Link>
       </header>
 
       <div className="thin-scroll flex min-h-0 flex-1 flex-col overflow-y-auto px-5 pb-5 pt-4">

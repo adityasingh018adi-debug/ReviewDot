@@ -412,6 +412,17 @@ export function Signup({ mode, next }: Props) {
       >
         Log in
       </Link>
+      <span className="mt-2 block text-[12px] text-faint">
+        By signing up you agree to our{' '}
+        <Link href="/terms" className="underline hover:text-ink">
+          Terms
+        </Link>{' '}
+        and{' '}
+        <Link href="/privacy" className="underline hover:text-ink">
+          Privacy Policy
+        </Link>
+        .
+      </span>
     </>
   )
 

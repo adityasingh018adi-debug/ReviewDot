@@ -27,7 +27,7 @@ const COLUMNS = [
     links: [
       { label: 'Guides', to: '/resources' },
       { label: 'QR placement playbook', to: '/resources' },
-      { label: 'Help centre', to: '/resources' },
+      { label: 'Contact us', to: '/contact' },
       { label: 'Demo experience', to: '/r/demo' },
     ],
   },
@@ -66,14 +66,14 @@ export function SiteFooter() {
         <div className="container-page flex flex-col items-center justify-between gap-3 py-6 text-[12px] text-faint sm:flex-row">
           <p>© {new Date().getFullYear()} ReviewDot. Every Scan Can Become a Review.</p>
           <p className="flex gap-5">
-            <Link href="/resources" className="transition-colors hover:text-ink">
+            <Link href="/privacy" className="transition-colors hover:text-ink">
               Privacy
             </Link>
-            <Link href="/resources" className="transition-colors hover:text-ink">
+            <Link href="/terms" className="transition-colors hover:text-ink">
               Terms
             </Link>
-            <Link href="/resources" className="transition-colors hover:text-ink">
-              Security
+            <Link href="/contact" className="transition-colors hover:text-ink">
+              Contact
             </Link>
           </p>
         </div>

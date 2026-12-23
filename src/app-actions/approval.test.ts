@@ -7,6 +7,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
  */
 
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
+const after = vi.fn()
+vi.mock('next/server', () => ({ after }))
+const notifyDecision = vi.fn()
+vi.mock('@/services/notifications.server', () => ({ notifyDecision }))
 
 const rpc = vi.fn()
 vi.mock('@/services/supabase.server', () => ({ serverClient: async () => ({ rpc }) }))
@@ -32,6 +36,8 @@ beforeEach(() => {
   vi.resetModules()
   rpc.mockReset().mockResolvedValue({ error: null })
   getWorkspaceSession.mockReset()
+  after.mockReset()
+  notifyDecision.mockReset()
 })
 
 describe('reviewOrganizationAction', () => {
@@ -47,6 +53,10 @@ describe('reviewOrganizationAction', () => {
       decision: 'approved',
       note: 'welcome',
     })
+    // The owner hears about it, after the response.
+    expect(after).toHaveBeenCalledTimes(1)
+    await after.mock.calls[0][0]()
+    expect(notifyDecision).toHaveBeenCalledWith('org1', 'approved', 'welcome')
   })
 
   it('refuses a business owner without touching the database', async () => {

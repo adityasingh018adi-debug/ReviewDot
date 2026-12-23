@@ -1,6 +1,8 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
+import { after } from 'next/server'
+import { notifyDecision } from '@/services/notifications.server'
 import { serverClient } from '@/services/supabase.server'
 import { getWorkspaceSession } from '@/services/auth.server'
 import { isSupabaseConfigured } from '@/services/supabase'
@@ -45,6 +47,7 @@ export async function reviewOrganizationAction(form: FormData): Promise<Approval
     }
   }
 
+  after(() => notifyDecision(organizationId, decision, note || null))
   revalidatePath('/app/admin')
   return { ok: true }
 }

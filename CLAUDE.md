@@ -63,6 +63,12 @@ Next.js 15 (App Router) · React 18 · TypeScript · Tailwind v4 · Supabase · 
   dashboard shows `AwaitingApproval` instead — an explanation, not the gate.
   Seeds and fixtures run without `auth.uid()` and stay approved. Platform admin
   is `profiles.is_platform_admin`, set by hand in SQL.
+- **Email** (`src/services/mail.server.ts`, `notifications.server.ts`) goes over
+  SMTP and is optional: unset `SMTP_*` sends nothing and breaks nothing. Three
+  events send it — a new business (to platform admins), the approval decision
+  (to its owners), and 1–3★ feedback (to owners/admins, capped at 20 an hour per
+  business). All run in `after()`, so a customer or sign-up never waits on mail,
+  and a failure logs a recipient count, never an address or body.
 - `profiles` and `organizations` updates are **column-granted** (0021):
   `is_platform_admin`, `email` (which `app_accept_invite()` trusts),
   `approval_status`, `is_suspended`, slug and short code are never the user's

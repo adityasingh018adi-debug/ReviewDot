@@ -1,6 +1,8 @@
 'use server'
 
 import { headers } from 'next/headers'
+import { after } from 'next/server'
+import { notifyLowRating } from '@/services/notifications.server'
 import { isSupabaseConfigured } from '@/services/supabase'
 import { serviceClient } from '@/services/supabase.server'
 import { resolveScan, type ScanContext } from '@/services/scan-context'
@@ -177,6 +179,19 @@ export async function submitFeedback(
         .single()
 
       if (error) throw error
+      if (rating <= 3) {
+        // Sent once the customer has their answer; they never wait on mail.
+        after(() =>
+          notifyLowRating({
+            organizationId: context.organizationId,
+            organizationName: context.organizationName,
+            outletName: context.outletName,
+            rating,
+            tags: input.tags.slice(0, 12),
+            comment: input.comment.slice(0, 2000),
+          }),
+        )
+      }
       return { feedbackId: data.id as string }
     })) ?? { feedbackId: null }
   )

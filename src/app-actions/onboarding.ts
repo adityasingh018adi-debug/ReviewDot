@@ -2,6 +2,8 @@
 
 import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
+import { after } from 'next/server'
+import { notifyNewBusiness } from '@/services/notifications.server'
 import { serverClient } from '@/services/supabase.server'
 import { isSupabaseConfigured } from '@/services/supabase'
 
@@ -34,7 +36,7 @@ export async function createWorkspaceAction(form: FormData): Promise<OnboardingR
   if (!outletName) return { error: 'Enter the name of your first outlet.' }
 
   const supabase = await serverClient()
-  const { error } = await supabase.rpc('app_create_organization', {
+  const { data: organizationId, error } = await supabase.rpc('app_create_organization', {
     org_name: organizationName,
     outlet_name: outletName,
     org_category: field(form, 'category') || null,
@@ -49,6 +51,8 @@ export async function createWorkspaceAction(form: FormData): Promise<OnboardingR
     }
     return { error: error.message }
   }
+
+  if (typeof organizationId === 'string') after(() => notifyNewBusiness(organizationId))
 
   revalidatePath('/app', 'layout')
   redirect('/app')
