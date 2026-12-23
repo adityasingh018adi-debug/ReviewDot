@@ -19,6 +19,10 @@ $$;
 
 grant select, insert, update on all tables in schema public to anon, authenticated;
 grant usage, select on all sequences in schema public to anon, authenticated;
+-- as 0021 narrows them: the broad grant above must not undo column limits
+revoke update on profiles, organizations from anon, authenticated;
+grant update (full_name, phone, avatar_url) on profiles to authenticated;
+grant update (name, category, country, city, logo_url, review_writer) on organizations to authenticated;
 
 -- ---------------------------------------------------------------- signup trigger
 
@@ -98,9 +102,59 @@ select assert(
 select assert((select count(*) from organizations) = 1, 'the new owner sees their organization');
 select assert((select count(*) from outlets) = 1, 'the new owner sees their outlet');
 
--- and can create more outlets, because they are an org admin
+-- a new business waits for approval (0021) before it can list anything more
+select assert((select approval_status from organizations where id = :'org') = 'pending', 'a new business starts pending');
+do $$ begin
+  insert into outlets (organization_id, name, short_code)
+  select id, 'Bandra', 'BN' from organizations limit 1;
+  raise exception 'FAILED: a pending business added a second outlet';
+exception when insufficient_privilege then raise notice 'ok  a pending business cannot add outlets';
+end $$;
+do $$ begin
+  update organizations set approval_status = 'approved';
+  raise exception 'FAILED: an owner approved their own business';
+exception when insufficient_privilege then raise notice 'ok  an owner cannot approve their own business';
+end $$;
+do $$ begin
+  perform app_review_organization((select id from organizations limit 1), 'approved');
+  raise exception 'FAILED: an owner approved their own business through the function';
+exception when insufficient_privilege then raise notice 'ok  only a platform admin may approve';
+end $$;
+do $$ begin
+  update profiles set is_platform_admin = true where id = auth.uid();
+  raise exception 'FAILED: a user made themselves a platform admin';
+exception when insufficient_privilege then raise notice 'ok  a user cannot make themselves a platform admin';
+end $$;
+do $$ begin
+  update profiles set email = 'someone-else@example.com' where id = auth.uid();
+  raise exception 'FAILED: a user changed the email invitations trust';
+exception when insufficient_privilege then raise notice 'ok  a user cannot change their own trusted email';
+end $$;
+update profiles set full_name = 'Owner A' where id = auth.uid();
+select assert((select full_name from profiles where id = auth.uid()) = 'Owner A', 'a user may still rename themselves');
+
+-- once approved, the owner can create more outlets, because they are an org admin
+reset role;
+update profiles set is_platform_admin = true where id = 'a2222222-2222-2222-2222-222222222222';
+set local role authenticated;
+set local request.jwt.claim.sub = 'a2222222-2222-2222-2222-222222222222';
+select app_review_organization(:'org', 'approved', 'looks good');
+select assert((select approval_status from organizations where id = :'org') = 'approved', 'a platform admin approves a business');
+reset role;
+update profiles set is_platform_admin = false where id = 'a2222222-2222-2222-2222-222222222222';
+set local role authenticated;
+set local request.jwt.claim.sub = 'a1111111-1111-1111-1111-111111111111';
 insert into outlets (organization_id, name, short_code) values (:'org', 'Bandra', 'BN');
-select assert((select count(*) from outlets) = 2, 'the owner may create further outlets');
+select assert((select count(*) from outlets) = 2, 'an approved owner may create further outlets');
+insert into qr_campaigns (organization_id, outlet_id, name, public_id, reference_code, type, placement)
+select :'org', id, 'Table 1', 'appr0vtest', 'RD-LL-BN-T1', 'table', 'Table 1' from outlets where short_code = 'BN';
+select assert(app_campaign_is_live((select id from qr_campaigns where public_id = 'appr0vtest')), 'an approved business''s code is live');
+reset role;
+update organizations set approval_status = 'rejected' where id = :'org';
+select assert(not app_campaign_is_live((select id from qr_campaigns where public_id = 'appr0vtest')), 'a rejected business''s codes stop working');
+update organizations set approval_status = 'approved' where id = :'org';
+set local role authenticated;
+set local request.jwt.claim.sub = 'a1111111-1111-1111-1111-111111111111';
 
 -- ---------------------------------------------------------------- onboarding guards
 

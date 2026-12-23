@@ -84,6 +84,11 @@ export function Onboarding() {
           </Button>
         </form>
 
+        <p className="mt-4 text-center text-[12px] leading-relaxed text-muted">
+          ReviewDot checks every new business before it goes live. You will be able to add outlets and
+          QR codes as soon as yours is approved.
+        </p>
+
         <p className="mt-5 flex items-start gap-2 text-[12px] leading-relaxed text-faint">
           <MapPin size={14} className="mt-0.5 shrink-0" />
           Outlets are how ReviewDot scopes everything else — QR codes, feedback, analytics and who on

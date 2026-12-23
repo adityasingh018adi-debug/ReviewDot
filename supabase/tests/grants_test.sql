@@ -42,6 +42,17 @@ select assert(has_column_privilege('authenticated', 'customer_feedback', 'assign
 select assert(not has_column_privilege('authenticated', 'customer_feedback', 'comment', 'update'), 'triage may not rewrite a comment');
 select assert(not has_column_privilege('authenticated', 'customer_feedback', 'rating', 'update'), 'triage may not change a rating');
 
+-- approval and identity are not the user's to edit (0021)
+select assert(not has_column_privilege('authenticated', 'profiles', 'is_platform_admin', 'update'), 'a user cannot make themselves a platform admin');
+select assert(not has_column_privilege('authenticated', 'profiles', 'email', 'update'), 'a user cannot change the email invitations trust');
+select assert(has_column_privilege('authenticated', 'profiles', 'full_name', 'update'), 'a user may rename themselves');
+select assert(not has_column_privilege('authenticated', 'organizations', 'approval_status', 'update'), 'an owner cannot approve their own business');
+select assert(not has_column_privilege('authenticated', 'organizations', 'is_suspended', 'update'), 'an owner cannot lift a suspension');
+select assert(not has_column_privilege('authenticated', 'organizations', 'short_code', 'update'), 'printed short codes stay fixed');
+select assert(has_column_privilege('authenticated', 'organizations', 'review_writer', 'update'), 'an owner may set the review writer');
+select assert(has_function_privilege('authenticated', 'app_review_organization(uuid, text, text)', 'execute'), 'the approval function is callable (it checks the admin itself)');
+select assert(not has_function_privilege('anon', 'app_review_organization(uuid, text, text)', 'execute'), 'anon cannot reach the approval function');
+
 -- counters and the ledger stay closed
 select assert(not has_table_privilege('authenticated', 'rate_limits', 'select'), 'authenticated cannot read rate limits');
 select assert(not has_table_privilege('anon', 'rate_limits', 'select'), 'anon cannot read rate limits');

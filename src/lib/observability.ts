@@ -26,6 +26,7 @@ export type ErrorScope =
   | 'campaign.write'
   | 'rate.limit'
   | 'quota.check'
+  | 'org.approval'
   | 'auth.cookie'
 
 /** Ids and counts only. Anything free-text belongs in the database, not here. */

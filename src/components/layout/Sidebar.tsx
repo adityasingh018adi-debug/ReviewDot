@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import type { LucideIcon } from 'lucide-react'
 import {
+  ShieldCheck,
   BarChart3,
   Building2,
   CreditCard,
@@ -21,6 +22,7 @@ import {
   UsersRound,
 } from 'lucide-react'
 import { WorkspaceCard } from './WorkspaceCard'
+import { useSession } from './SessionProvider'
 import { cn } from '@/lib/utils'
 
 /**
@@ -81,14 +83,9 @@ export const NAV_SECTIONS: { label: string | null; items: NavItem[] }[] = [
 
 export const NAV_ITEMS = NAV_SECTIONS.flatMap((section) => section.items)
 
-export function Sidebar({
-  onNavigate,
-  unreviewed = 0,
-}: {
-  onNavigate?: () => void
-  unreviewed?: number
-}) {
+export function Sidebar({ onNavigate, unreviewed = 0 }: { onNavigate?: () => void; unreviewed?: number }) {
   const pathname = usePathname()
+  const session = useSession()
 
   return (
     <div className="flex h-full flex-col border-r border-line bg-sidebar">
@@ -109,7 +106,16 @@ export function Sidebar({
       </div>
 
       <nav className="thin-scroll flex-1 space-y-4 overflow-y-auto px-3 pb-4">
-        {NAV_SECTIONS.map((section, index) => (
+        {(session.isPlatformAdmin
+          ? [
+              ...NAV_SECTIONS,
+              {
+                label: 'ReviewDot',
+                items: [{ href: '/app/admin', label: 'Approvals', icon: ShieldCheck }],
+              },
+            ]
+          : NAV_SECTIONS
+        ).map((section, index) => (
           <div key={section.label ?? `main-${index}`} className="space-y-0.5">
             {section.label ? (
               <p className="px-3 pb-1.5 pt-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-faint">
@@ -117,9 +123,7 @@ export function Sidebar({
               </p>
             ) : null}
             {section.items.map((item) => {
-              const active = item.end
-                ? pathname === item.href
-                : Boolean(pathname?.startsWith(item.href))
+              const active = item.end ? pathname === item.href : Boolean(pathname?.startsWith(item.href))
               // 99+ rather than a number that widens the rail
               const countBadge = item.href === '/app/feedback' && unreviewed > 0
               const badge = countBadge ? (unreviewed > 99 ? '99+' : String(unreviewed)) : item.badge
@@ -142,10 +146,10 @@ export function Sidebar({
                   className={cn(
                     'flex items-center gap-3 rounded-xl px-3 py-2 text-[13.5px] font-medium transition-colors duration-150',
                     active
-                      // Dark mode tints rather than fills: a solid purple bar
-                      // repeated down the rail is most of the purple on screen,
-                      // and it is the least informative place to spend it.
-                      ? 'bg-accent text-on-accent shadow-soft dark:bg-accent-soft dark:text-accent-text dark:shadow-none'
+                      ? // Dark mode tints rather than fills: a solid purple bar
+                        // repeated down the rail is most of the purple on screen,
+                        // and it is the least informative place to spend it.
+                        'bg-accent text-on-accent shadow-soft dark:bg-accent-soft dark:text-accent-text dark:shadow-none'
                       : 'text-muted hover:bg-raised hover:text-ink',
                   )}
                 >

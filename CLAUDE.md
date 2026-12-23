@@ -55,6 +55,19 @@ Next.js 15 (App Router) · React 18 · TypeScript · Tailwind v4 · Supabase · 
 - `profiles` is filled by an `on auth.users` trigger and onboarding goes through
   `app_create_organization()` (both in `0004_auth.sql`). `organizations` has no
   insert policy on purpose; that function is the only way in.
+- **New businesses wait for approval** (`0021_business_approval.sql`). A
+  trigger marks an organization created by a signed-in non-admin `pending`;
+  until a platform admin approves it (`app_review_organization()`, from
+  `/app/admin`), triggers refuse further outlets, QR codes and products, and
+  `app_campaign_is_live()` keeps its codes from collecting anything. The
+  dashboard shows `AwaitingApproval` instead — an explanation, not the gate.
+  Seeds and fixtures run without `auth.uid()` and stay approved. Platform admin
+  is `profiles.is_platform_admin`, set by hand in SQL.
+- `profiles` and `organizations` updates are **column-granted** (0021):
+  `is_platform_admin`, `email` (which `app_accept_invite()` trusts),
+  `approval_status`, `is_suspended`, slug and short code are never the user's
+  to write. A new editable column needs its own `grant update (...)`, and test
+  files that grant themselves broad access must narrow these again.
 - A *second* person joins through an invitation, not through onboarding
   (`0012_team.sql`). `app_accept_invite()` matches the token against the
   caller's own `profiles.email`, so the link is safe to send over chat — the
@@ -259,5 +272,5 @@ npm run lint
 npm test           # Vitest
 npm run test:e2e   # Playwright (builds and starts the app itself)
 npm run db:migrate # apply outstanding migrations (tracked, once each)
-npm run db:test    # 259 database checks: isolation, auth, policy, flow, reporting, limits, team, channels, grants
+npm run db:test    # 278 database checks: isolation, auth, policy, flow, reporting, limits, team, channels, grants
 ```

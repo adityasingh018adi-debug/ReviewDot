@@ -23,6 +23,8 @@ export type UiSession = {
   assignedOutletIds: string[]
   /** Outlets this viewer can filter by. Empty in demo mode, which uses the seeded list. */
   outlets: { id: string; name: string; city?: string | null }[]
+  /** ReviewDot's own staff, who approve new businesses. */
+  isPlatformAdmin?: boolean
 }
 
 const SessionContext = createContext<UiSession | null>(null)

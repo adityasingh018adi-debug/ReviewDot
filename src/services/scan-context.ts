@@ -100,7 +100,7 @@ export async function resolveScan(publicId: string): Promise<ScanLookup> {
       .from('qr_campaigns')
       .select(
         `id, public_id, reference_code, type, placement, status, organization_id, outlet_id, product_id,
-         organizations!inner (id, name, is_suspended${writerColumn ? ', review_writer' : ''}),
+         organizations!inner (id, name, is_suspended${writerColumn ? ', review_writer, approval_status' : ''}),
          outlets!inner (id, name, city, status, google_review_url, review_destinations),
          products (id, name)`,
       )
@@ -108,7 +108,7 @@ export async function resolveScan(publicId: string): Promise<ScanLookup> {
       .maybeSingle()
 
   let { data, error } = await lookup(true)
-  // 42703: review_writer (0020) is not on this database yet. Code can reach a
+  // 42703: review_writer (0020) or approval_status (0021) is not on this database yet. Code can reach a
   // server before its migration does; a missing setting must not turn every
   // scan into "not found", so the page renders with the default writer.
   if (error?.code === '42703') ({ data, error } = await lookup(false))
@@ -120,6 +120,7 @@ export async function resolveScan(publicId: string): Promise<ScanLookup> {
     name: string
     is_suspended: boolean
     review_writer: unknown
+    approval_status?: string
   }
   const outlet = data.outlets as unknown as {
     id: string
@@ -134,6 +135,8 @@ export async function resolveScan(publicId: string): Promise<ScanLookup> {
   if (org.is_suspended || data.status === 'archived' || outlet.status === 'archived') {
     return { status: 'archived' }
   }
+  // A business waiting for approval (0021) is not collecting reviews yet.
+  if (org.approval_status && org.approval_status !== 'approved') return { status: 'paused' }
   if (data.status !== 'active' || outlet.status !== 'active') return { status: 'paused' }
 
   return {

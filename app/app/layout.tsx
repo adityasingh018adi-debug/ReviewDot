@@ -6,6 +6,8 @@ import { NotConfigured } from '@/components/layout/NotConfigured'
 import { initialsOf } from '@/components/layout/initials'
 import type { UiSession } from '@/components/layout/SessionProvider'
 import { getWorkspaceSession } from '@/services/auth.server'
+import { activeApproval } from '@/services/approval.server'
+import { AwaitingApproval } from '@/components/layout/AwaitingApproval'
 import { dashboardContext } from '@/services/dashboard-context.server'
 import { scopeFromParams } from '@/services/scope'
 import { appMode } from '@/lib/app-mode'
@@ -88,6 +90,24 @@ export default async function Layout({ children }: { children: React.ReactNode }
   // Signed in but with no organization yet — finish signing up first.
   if (!workspace.active) redirect('/onboarding')
 
+  // A business that is not approved yet (0021) gets an explanation instead of
+  // a dashboard. Platform admins skip it: they are the ones approving.
+  if (!workspace.user.isPlatformAdmin) {
+    const approval = await activeApproval(workspace.active.organizationId)
+    if (approval.status !== 'approved') {
+      return (
+        <AwaitingApproval
+          businessName={workspace.active.organizationName}
+          status={approval.status}
+          note={approval.note}
+          otherWorkspaces={workspace.memberships
+            .filter((m) => m.organizationId !== workspace.active?.organizationId)
+            .map((m) => ({ id: m.organizationId, name: m.organizationName }))}
+        />
+      )
+    }
+  }
+
   // The outlet picker needs real outlets, and only the ones this member can see
   // — which is app_can_see_outlet's job, not the picker's.
   const context = await dashboardContext()
@@ -127,6 +147,7 @@ export default async function Layout({ children }: { children: React.ReactNode }
     role: workspace.active.role,
     assignedOutletIds: workspace.active.assignedOutletIds,
     outlets,
+    isPlatformAdmin: workspace.user.isPlatformAdmin,
   }
 
   return (
