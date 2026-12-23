@@ -8,11 +8,13 @@
  */
 
 import type { Role } from '@/lib/permissions'
+import type { MoodId, ReviewLanguage, ReviewLength } from '@/lib/review-writer'
 import type { Plan, QuotaCheck, QuotaKey } from '@/lib/plans'
 
 /* ------------------------------------------------------------------ AI */
 
-export type ReviewTone = 'natural' | 'warm' | 'concise' | 'detailed'
+/** How a draft sounds. Style only — see src/lib/review-writer.ts. */
+export type ReviewTone = MoodId
 
 /**
  * A Google review and an Instagram caption are not the same text.
@@ -33,6 +35,8 @@ export type ReviewDraftInput = {
   outletName: string
   productName?: string
   tone?: ReviewTone
+  length?: ReviewLength
+  language?: ReviewLanguage
   /** Defaults to a full review. */
   format?: ReviewFormat
 }

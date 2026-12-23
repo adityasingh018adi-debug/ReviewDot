@@ -4,6 +4,7 @@ import { serviceClient } from './supabase.server'
 import { destinationsFrom } from './review-destination'
 import { referenceCode, shortCodeFor } from '@/lib/qr-identity'
 import type { Destination } from './types'
+import { DEFAULT_WRITER, parseWriterSettings, type ReviewWriterSettings } from '@/lib/review-writer'
 
 /**
  * Resolving a scanned code.
@@ -29,6 +30,8 @@ export type ScanContext = {
   productName?: string
   productEmoji?: string
   destinations: Destination[]
+  /** How this business wants reviews written. Parsed, so always usable. */
+  writer: ReviewWriterSettings
 }
 
 export type ScanLookup =
@@ -78,6 +81,7 @@ function demoContext(code: string): ScanLookup {
         googleReviewUrl: 'https://g.page/r/love-and-latte/review',
         reviewDestinations: [{ kind: 'instagram', url: 'https://instagram.com/loveandlatte' }],
       }),
+      writer: DEFAULT_WRITER,
     },
   }
 }
@@ -91,20 +95,32 @@ export async function resolveScan(publicId: string): Promise<ScanLookup> {
   if (!isSupabaseConfigured()) return demoContext(publicId)
 
   const supabase = serviceClient()
-  const { data, error } = await supabase
-    .from('qr_campaigns')
-    .select(
-      `id, public_id, reference_code, type, placement, status, organization_id, outlet_id, product_id,
-       organizations!inner (id, name, is_suspended),
-       outlets!inner (id, name, city, status, google_review_url, review_destinations),
-       products (id, name)`,
-    )
-    .eq('public_id', publicId)
-    .maybeSingle()
+  const lookup = (writerColumn: boolean) =>
+    supabase
+      .from('qr_campaigns')
+      .select(
+        `id, public_id, reference_code, type, placement, status, organization_id, outlet_id, product_id,
+         organizations!inner (id, name, is_suspended${writerColumn ? ', review_writer' : ''}),
+         outlets!inner (id, name, city, status, google_review_url, review_destinations),
+         products (id, name)`,
+      )
+      .eq('public_id', publicId)
+      .maybeSingle()
+
+  let { data, error } = await lookup(true)
+  // 42703: review_writer (0020) is not on this database yet. Code can reach a
+  // server before its migration does; a missing setting must not turn every
+  // scan into "not found", so the page renders with the default writer.
+  if (error?.code === '42703') ({ data, error } = await lookup(false))
 
   if (error || !data) return { status: 'not-found' }
 
-  const org = data.organizations as unknown as { id: string; name: string; is_suspended: boolean }
+  const org = data.organizations as unknown as {
+    id: string
+    name: string
+    is_suspended: boolean
+    review_writer: unknown
+  }
   const outlet = data.outlets as unknown as {
     id: string
     name: string
@@ -139,6 +155,7 @@ export async function resolveScan(publicId: string): Promise<ScanLookup> {
         googleReviewUrl: outlet.google_review_url,
         reviewDestinations: outlet.review_destinations,
       }),
+      writer: parseWriterSettings(org.review_writer),
     },
   }
 }

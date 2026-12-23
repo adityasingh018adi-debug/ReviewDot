@@ -78,7 +78,7 @@ test.describe('customer experience', () => {
     await page
       .getByPlaceholder('Tell us what you liked or what we could improve...')
       .fill('Coffee was really good and the sandwich was fresh. Staff was friendly.')
-    await page.getByRole('button', { name: /Create My Review/ }).click()
+    await page.getByRole('button', { name: /Write it with AI/ }).click()
 
     await expect(page.getByRole('heading', { name: 'Your review' })).toBeVisible()
     const useIt = page.getByRole('button', { name: /Use This Review/ })
@@ -106,8 +106,10 @@ test.describe('customer experience', () => {
     await fresh(page, '/r/demo')
     await page.getByRole('radio', { name: '5 stars' }).click()
     await page.getByRole('button', { name: 'Next' }).click()
-    await page.getByPlaceholder('Tell us what you liked or what we could improve...').fill('The cheesecake was lovely.')
-    await page.getByRole('button', { name: /Create My Review/ }).click()
+    await page
+      .getByPlaceholder('Tell us what you liked or what we could improve...')
+      .fill('The cheesecake was lovely.')
+    await page.getByRole('button', { name: /Write it with AI/ }).click()
     await expect(page.getByRole('button', { name: /Use This Review/ })).toBeVisible({ timeout: 15_000 })
     await page.getByRole('button', { name: /Use This Review/ }).click()
 
@@ -115,9 +117,11 @@ test.describe('customer experience', () => {
     // review and opens Google's review box: one tap, then paste and Post.
     // Answer Google's address here, so the test checks where the tab goes
     // without depending on reaching Google.
-    await page.context().route(/https:\/\/(g\.page|search\.google\.com)\//, (route) =>
-      route.fulfill({ status: 200, contentType: 'text/html', body: '<title>Google review</title>' }),
-    )
+    await page
+      .context()
+      .route(/https:\/\/(g\.page|search\.google\.com)\//, (route) =>
+        route.fulfill({ status: 200, contentType: 'text/html', body: '<title>Google review</title>' }),
+      )
     const google = page.getByRole('button', { name: 'Post on Google' })
     await expect(google).toBeVisible()
     const [popup] = await Promise.all([page.waitForEvent('popup'), google.click()])
@@ -141,9 +145,12 @@ test.describe('customer experience', () => {
 
     await expect(page.getByRole('heading', { name: 'What could be better?' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Waiting time' })).toBeVisible()
-    await expect(page.getByRole('button', { name: /Create My Review/ })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: /Write it with AI/ })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: /write it myself/i })).toHaveCount(0)
 
-    await page.getByPlaceholder('Tell us what you liked or what we could improve...').fill('Service was slow.')
+    await page
+      .getByPlaceholder('Tell us what you liked or what we could improve...')
+      .fill('Service was slow.')
     await page.getByRole('button', { name: /Send feedback/ }).click()
 
     await expect(page.getByRole('heading', { name: /Thank you/ })).toBeVisible()
@@ -184,7 +191,10 @@ test.describe('dashboard', () => {
 
   test('opens product analytics', async ({ page }) => {
     await fresh(page, '/app')
-    await page.getByRole('link', { name: /Mango Cheesecake/ }).first().click()
+    await page
+      .getByRole('link', { name: /Mango Cheesecake/ })
+      .first()
+      .click()
     await expect(page).toHaveURL(/products\/prd-mango-cheesecake/)
     // the seeded figures for this product, on the page every account now sees —
     // there is no demo-only product view left to diverge from it
@@ -330,7 +340,7 @@ test.describe('the recorded journey', () => {
     await page.getByRole('radio', { name: '5 stars' }).click()
     await page.getByRole('button', { name: 'Next' }).click()
     await page.getByRole('textbox').fill('The flat white was excellent and the staff were lovely.')
-    await page.getByRole('button', { name: /Create My Review/ }).click()
+    await page.getByRole('button', { name: /Write it with AI/ }).click()
     await expect(page.getByRole('button', { name: /Use This Review/ })).toBeEnabled({ timeout: 20_000 })
     await page.getByRole('button', { name: /Use This Review/ }).click()
 
@@ -347,7 +357,7 @@ test.describe('the recorded journey', () => {
     await page.getByRole('radio', { name: '4 stars' }).click()
     await page.getByRole('button', { name: 'Next' }).click()
     await page.getByRole('textbox').fill('Good coffee, the queue moved quickly.')
-    await page.getByRole('button', { name: /Create My Review/ }).click()
+    await page.getByRole('button', { name: /Write it with AI/ }).click()
     await expect(page.getByRole('button', { name: /Rewrite/ })).toBeEnabled({ timeout: 20_000 })
 
     const first = await page.locator('blockquote').first().innerText()
@@ -359,5 +369,38 @@ test.describe('the recorded journey', () => {
     const second = await page.locator('blockquote').first().innerText()
     expect(second.length).toBeGreaterThan(10)
     expect(first.length).toBeGreaterThan(10)
+  })
+  test('a mood rewrites the draft, and the customer can write it themselves', async ({ page }) => {
+    await fresh(page, '/r/demo')
+    await page.getByRole('radio', { name: '5 stars' }).click()
+    await page.getByRole('button', { name: 'Next' }).click()
+    await page.getByRole('textbox').fill('The cold brew was smooth. Staff were kind.')
+    await page.getByRole('button', { name: /Write it with AI/ }).click()
+    await expect(page.getByRole('button', { name: /Use This Review/ })).toBeEnabled({ timeout: 20_000 })
+
+    const moods = page.getByRole('group', { name: 'Mood' }).getByRole('button')
+    expect(await moods.count()).toBeGreaterThanOrEqual(20)
+    const before = await page.locator('blockquote').first().innerText()
+
+    await page.getByRole('button', { name: /Grateful/ }).click()
+    await expect(page.getByRole('button', { name: /Grateful/ })).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.getByRole('button', { name: /Use This Review/ })).toBeEnabled({ timeout: 20_000 })
+    const after = await page.locator('blockquote').first().innerText()
+    expect(after).not.toEqual(before)
+    expect(after).toContain('The cold brew was smooth.')
+
+    await page.getByRole('group', { name: 'Length' }).getByRole('button', { name: 'Short' }).click()
+    await expect(page.getByRole('button', { name: /Use This Review/ })).toBeEnabled({ timeout: 20_000 })
+    expect(await page.locator('blockquote').first().innerText()).not.toContain('Staff were kind')
+
+    // manual: their own words, editable, no model
+    await page.getByRole('button', { name: /Write it myself/ }).click()
+    await expect(page.getByRole('heading', { name: 'Write your review' })).toBeVisible()
+    const editor = page.getByLabel('Edit your review')
+    await expect(editor).toHaveValue('The cold brew was smooth. Staff were kind.')
+    await editor.fill('Best cold brew in Thane, honestly.')
+    await page.getByRole('button', { name: /Done editing/ }).click()
+    await page.getByRole('button', { name: /Use This Review/ }).click()
+    await expect(page.getByRole('heading', { name: 'Where would you like to post it?' })).toBeVisible()
   })
 })

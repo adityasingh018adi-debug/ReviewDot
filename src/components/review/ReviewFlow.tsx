@@ -2,13 +2,22 @@
 
 import { useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
-import { ArrowRight, Check, Copy, Loader2, Pencil, RefreshCw, Sparkles } from 'lucide-react'
+import { ArrowRight, Check, Copy, Loader2, PenLine, Pencil, RefreshCw, Sparkles } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Chip, Textarea } from '@/components/ui/Field'
 import { GoogleGlyph } from '@/components/ui/GoogleGlyph'
 import { StarPicker } from '@/components/ui/Stars'
 import { useCopy } from '@/lib/hooks'
 import { cn } from '@/lib/utils'
+import {
+  DEFAULT_WRITER,
+  LANGUAGES,
+  LENGTHS,
+  MOODS,
+  type MoodId,
+  type ReviewLanguage,
+  type ReviewLength,
+} from '@/lib/review-writer'
 import type { ScanContext } from '@/services/scan-context'
 import type { Destination, ReviewEventKind } from '@/services/types'
 import { wantsCaption } from '@/services/review-destination'
@@ -46,7 +55,10 @@ import {
  *
  * Above four stars the draft is assistance, not authorship: it restates what
  * the customer wrote, they can edit every word, and nothing is published until
- * they choose a destination themselves.
+ * they choose a destination themselves. The business decides (Settings → Review
+ * writer) whether the customer writes it themselves, gets an AI draft, or
+ * chooses; an AI draft can be rewritten in any mood the business allows, and a
+ * mood changes only the voice, never the content.
  */
 
 export type FlowStep = 'rate' | 'detail' | 'draft' | 'share' | 'done'
@@ -93,6 +105,19 @@ export function ReviewFlow({
   const [caption, setCaption] = useState('')
   const [captioning, setCaptioning] = useState(false)
   const [editingCaption, setEditingCaption] = useState(false)
+  const writer = context.writer ?? DEFAULT_WRITER
+  const [manual, setManual] = useState(false)
+  const [mood, setMood] = useState<MoodId>(writer.defaultMood)
+  const [length, setLength] = useState<ReviewLength>(writer.defaultLength)
+  const [language, setLanguage] = useState<ReviewLanguage>(writer.languages[0] ?? 'en')
+  // Without a model the offline writer is deterministic: the same mood gives
+  // the same words, so "Rewrite" moves on to the next mood instead.
+  const [offline, setOffline] = useState(false)
+  const allowedMoods = MOODS.filter((m) => writer.moods.includes(m.id))
+  const nextMood = () => {
+    const at = allowedMoods.findIndex((m) => m.id === mood)
+    return allowedMoods[(at + 1) % allowedMoods.length]?.id ?? mood
+  }
   const { copied, copy } = useCopy()
 
   // Ids the journey accumulates. Refs rather than state: nothing renders from
@@ -131,7 +156,45 @@ export function ReviewFlow({
     setSending(false)
   }
 
-  const requestDraft = async () => {
+  /** Records the feedback once, whichever way the review is then written. */
+  const recordFeedback = () =>
+    publicId && !feedbackId.current
+      ? submitFeedback(publicId, { rating, tags, comment, sessionId }).catch(() => ({
+          feedbackId: null,
+        }))
+      : Promise.resolve({ feedbackId: feedbackId.current })
+
+  /** The customer writes it themselves: their words, no model call. */
+  const writeMyself = async () => {
+    setManual(true)
+    setDraft(comment)
+    setDraftError(null)
+    setEditing(true)
+    setStep('draft')
+
+    const resolved = await recordFeedback()
+    feedbackId.current = resolved.feedbackId ?? feedbackId.current
+    if (publicId && feedbackId.current && !draftId.current) {
+      const saved = await saveDraft(publicId, {
+        feedbackId: feedbackId.current,
+        draftText: comment,
+        model: null,
+      }).catch(() => ({ draftId: null }))
+      draftId.current = saved.draftId ?? draftId.current
+    }
+  }
+
+  const requestDraft = async (
+    style: { mood?: MoodId; length?: ReviewLength; language?: ReviewLanguage } = {},
+  ) => {
+    const chosenMood = style.mood ?? mood
+    const chosenLength = style.length ?? length
+    const chosenLanguage = style.language ?? language
+    setMood(chosenMood)
+    setLength(chosenLength)
+    setLanguage(chosenLanguage)
+    setManual(false)
+    setEditing(false)
     setDrafting(true)
     setDraftError(null)
     setStep('draft')
@@ -139,12 +202,7 @@ export function ReviewFlow({
     // The feedback write and the model call overlap: the customer waits for the
     // slower of the two rather than for both in turn. The feedback is what
     // actually matters, so it is started first and never blocks on the draft.
-    const feedbackWrite =
-      publicId && !feedbackId.current
-        ? submitFeedback(publicId, { rating, tags, comment, sessionId }).catch(() => ({
-            feedbackId: null,
-          }))
-        : Promise.resolve({ feedbackId: feedbackId.current })
+    const feedbackWrite = recordFeedback()
 
     let text = comment
     let model: string | null = null
@@ -160,12 +218,16 @@ export function ReviewFlow({
           businessName: context.organizationName,
           outletName: context.outletName,
           productName: context.productName,
+          tone: chosenMood,
+          length: chosenLength,
+          language: chosenLanguage,
         }),
       })
       if (!response.ok) throw new Error(`Draft failed (${response.status})`)
       const data = (await response.json()) as { text: string; model?: string }
       text = data.text
       model = data.model ?? null
+      setOffline(!data.model)
       setDraft(text)
     } catch {
       // the customer's own words are always a valid review; never block on the model
@@ -391,11 +453,27 @@ export function ReviewFlow({
               <div className="mt-auto pt-6">
                 {positive ? (
                   <>
-                    <Button className="w-full" disabled={!comment.trim()} onClick={requestDraft}>
-                      <Sparkles size={16} /> Create My Review
-                    </Button>
+                    {writer.mode !== 'manual' ? (
+                      <Button className="w-full" disabled={!comment.trim()} onClick={() => requestDraft()}>
+                        <Sparkles size={16} />{' '}
+                        {writer.mode === 'choice' ? 'Write it with AI' : 'Create My Review'}
+                      </Button>
+                    ) : null}
+                    {writer.mode !== 'ai' ? (
+                      <Button
+                        className="mt-2 w-full"
+                        variant={writer.mode === 'manual' ? 'primary' : 'secondary'}
+                        disabled={!comment.trim()}
+                        onClick={writeMyself}
+                      >
+                        <PenLine size={16} />{' '}
+                        {writer.mode === 'manual' ? 'Write My Review' : 'I’ll write it myself'}
+                      </Button>
+                    ) : null}
                     <p className="mt-2.5 text-center text-[11px] text-faint">
-                      We turn your words into a review you can edit before anything is shared.
+                      {writer.mode === 'manual'
+                        ? 'Your words, as you wrote them. Edit anything before it is shared.'
+                        : 'AI only rewords what you told us, in the mood you pick. You can edit every word.'}
                     </p>
                   </>
                 ) : (
@@ -419,12 +497,97 @@ export function ReviewFlow({
           {step === 'draft' ? (
             <Panel key="draft">
               <div className="flex items-center gap-2">
-                <Sparkles size={15} className="text-accent" />
-                <h1 className={cn('font-semibold tracking-tight text-ink', heading)}>Your review</h1>
+                {manual ? (
+                  <PenLine size={15} className="text-accent" />
+                ) : (
+                  <Sparkles size={15} className="text-accent" />
+                )}
+                <h1 className={cn('font-semibold tracking-tight text-ink', heading)}>
+                  {manual ? 'Write your review' : 'Your review'}
+                </h1>
               </div>
               <p className="mt-1.5 text-[12px] text-muted">
-                Written from what you told us. Edit anything — it is your review.
+                {manual
+                  ? 'Polish it however you like — it is your review.'
+                  : 'Written from what you told us. Pick a mood to rewrite it, or edit anything.'}
               </p>
+
+              {!manual && writer.mode !== 'manual' ? (
+                <div className="mt-4 space-y-2.5" aria-label="Review style">
+                  <p className="text-[11px] font-medium text-faint">
+                    Mood · {allowedMoods.length} styles{allowedMoods.length > 4 ? ', swipe for more →' : ''}
+                  </p>
+                  <div
+                    className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1"
+                    role="group"
+                    aria-label="Mood"
+                  >
+                    {allowedMoods.map((m) => (
+                      <button
+                        key={m.id}
+                        type="button"
+                        aria-pressed={mood === m.id}
+                        disabled={drafting}
+                        onClick={() => requestDraft({ mood: m.id })}
+                        className={cn(
+                          'shrink-0 rounded-full border px-3 py-1.5 text-[12px] font-medium transition-colors disabled:opacity-60',
+                          mood === m.id
+                            ? 'border-accent bg-accent text-on-accent'
+                            : 'border-line bg-surface text-ink-soft hover:border-line-strong',
+                        )}
+                      >
+                        {m.emoji} {m.label}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <div
+                      className="flex rounded-full border border-line p-0.5"
+                      role="group"
+                      aria-label="Length"
+                    >
+                      {LENGTHS.map((l) => (
+                        <button
+                          key={l.id}
+                          type="button"
+                          aria-pressed={length === l.id}
+                          disabled={drafting}
+                          onClick={() => requestDraft({ length: l.id })}
+                          className={cn(
+                            'rounded-full px-2.5 py-1 text-[11px] font-medium disabled:opacity-60',
+                            length === l.id ? 'bg-ink text-surface' : 'text-muted',
+                          )}
+                        >
+                          {l.label}
+                        </button>
+                      ))}
+                    </div>
+                    {writer.languages.length > 1 ? (
+                      <div
+                        className="flex rounded-full border border-line p-0.5"
+                        role="group"
+                        aria-label="Language"
+                      >
+                        {LANGUAGES.filter((l) => writer.languages.includes(l.id)).map((l) => (
+                          <button
+                            key={l.id}
+                            type="button"
+                            aria-pressed={language === l.id}
+                            disabled={drafting}
+                            onClick={() => requestDraft({ language: l.id })}
+                            className={cn(
+                              'rounded-full px-2.5 py-1 text-[11px] font-medium disabled:opacity-60',
+                              language === l.id ? 'bg-ink text-surface' : 'text-muted',
+                            )}
+                          >
+                            {l.label}
+                          </button>
+                        ))}
+                      </div>
+                    ) : null}
+                  </div>
+                </div>
+              ) : null}
 
               {drafting ? (
                 <div className="mt-5 space-y-2.5 rounded-2xl border border-line bg-raised p-4">
@@ -456,9 +619,28 @@ export function ReviewFlow({
                   <Button size="sm" variant="secondary" onClick={() => setEditing((value) => !value)}>
                     <Pencil size={14} /> {editing ? 'Done editing' : 'Edit review'}
                   </Button>
-                  <Button size="sm" variant="ghost" onClick={requestDraft}>
-                    <RefreshCw size={14} /> Rewrite
-                  </Button>
+                  {manual ? (
+                    writer.mode === 'choice' ? (
+                      <Button size="sm" variant="ghost" onClick={() => requestDraft()}>
+                        <Sparkles size={14} /> Write it with AI instead
+                      </Button>
+                    ) : null
+                  ) : (
+                    <>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => requestDraft(offline ? { mood: nextMood() } : {})}
+                      >
+                        <RefreshCw size={14} /> Rewrite
+                      </Button>
+                      {writer.mode === 'choice' ? (
+                        <Button size="sm" variant="ghost" onClick={writeMyself}>
+                          <PenLine size={14} /> Write it myself
+                        </Button>
+                      ) : null}
+                    </>
+                  )}
                 </div>
               ) : null}
 

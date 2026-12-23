@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { MOODS, type MoodId } from '@/lib/review-writer'
 
 /**
  * Request shapes for the API routes.
@@ -22,7 +23,13 @@ export const reviewDraftSchema = z.object({
   businessName: bounded(120).default(''),
   outletName: bounded(120).default(''),
   productName: bounded(120).optional(),
-  tone: z.enum(['natural', 'warm', 'concise', 'detailed']).default('natural'),
+  // 'concise' and 'detailed' were tones before length became its own setting.
+  tone: z.preprocess(
+    (value) => (value === 'concise' || value === 'detailed' ? 'natural' : value),
+    z.enum(MOODS.map((mood) => mood.id) as [MoodId, ...MoodId[]]).default('natural'),
+  ),
+  length: z.enum(['short', 'medium', 'detailed']).default('medium'),
+  language: z.enum(['en', 'hinglish', 'hi']).default('en'),
   format: z.enum(['review', 'caption']).default('review'),
 })
 

@@ -1,3 +1,4 @@
+import { parseWriterSettings } from '@/lib/review-writer'
 import { serverClient } from './supabase.server'
 import { previousWindow, trendBetween, type DashboardScope } from './scope'
 import {
@@ -333,9 +334,14 @@ export class SupabaseDashboardRepo implements DashboardRepo {
     if (counts.error) throw counts.error
 
     const byCampaign = new Map(
-      ((counts.data ?? []) as { campaign_id: string; scans: number | string; reviews: number | string; clicks: number | string }[]).map(
-        (row) => [row.campaign_id, row],
-      ),
+      (
+        (counts.data ?? []) as {
+          campaign_id: string
+          scans: number | string
+          reviews: number | string
+          clicks: number | string
+        }[]
+      ).map((row) => [row.campaign_id, row]),
     )
 
     return (
@@ -582,7 +588,9 @@ export class SupabaseDashboardRepo implements DashboardRepo {
     // in this query cannot widen what comes back.
     const { data, error } = await supabase
       .from('organization_members')
-      .select('id, user_id, role, accepted_at, invited_email, profiles (full_name, email), team_assignments (outlet_id)')
+      .select(
+        'id, user_id, role, accepted_at, invited_email, profiles (full_name, email), team_assignments (outlet_id)',
+      )
       .order('created_at')
 
     if (error) throw error
@@ -610,11 +618,18 @@ export class SupabaseDashboardRepo implements DashboardRepo {
 
   async organization(): Promise<OrganizationDetail | null> {
     const supabase = await serverClient()
-    const { data, error } = await supabase
-      .from('organizations')
-      .select('id, name, slug, short_code, category, city, country, subscriptions (plan_code, status, plans (name))')
-      .eq('id', this.organizationId)
-      .maybeSingle()
+    const lookup = (writerColumn: boolean) =>
+      supabase
+        .from('organizations')
+        .select(
+          `id, name, slug, short_code, category, city, country${writerColumn ? ', review_writer' : ''}, subscriptions (plan_code, status, plans (name))`,
+        )
+        .eq('id', this.organizationId)
+        .maybeSingle()
+
+    let { data, error } = await lookup(true)
+    // before 0020 is applied, show Settings with the defaults rather than nothing
+    if (error?.code === '42703') ({ data, error } = await lookup(false))
 
     if (error || !data) return null
 
@@ -626,6 +641,7 @@ export class SupabaseDashboardRepo implements DashboardRepo {
       category: string | null
       city: string | null
       country: string | null
+      review_writer: unknown
       subscriptions: { plan_code: string; status: string; plans: { name: string } | null } | null
     }
 
@@ -640,6 +656,7 @@ export class SupabaseDashboardRepo implements DashboardRepo {
       planCode: row.subscriptions?.plan_code ?? null,
       planName: row.subscriptions?.plans?.name ?? null,
       subscriptionStatus: row.subscriptions?.status ?? null,
+      reviewWriter: parseWriterSettings(row.review_writer),
     }
   }
 

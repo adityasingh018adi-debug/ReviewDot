@@ -11,6 +11,7 @@ import { Badge } from '@/components/ui/Badge'
 import { updateOrganizationAction } from '@/app-actions/workspace'
 import type { OrganizationDetail } from '@/services/dashboard'
 import { useTheme } from '@/lib/theme'
+import { ReviewWriterForm } from './ReviewWriterForm'
 import { cn } from '@/lib/utils'
 
 /**
@@ -43,6 +44,16 @@ export function SettingsLive({
           <p className="text-[13px] text-muted">No workspace found.</p>
         )}
       </Card>
+
+      {organization ? (
+        <Card>
+          <CardHeader
+            title="Review writer"
+            subtitle="How customers turn their feedback into a review: written by them, or drafted by AI in the mood they pick"
+          />
+          <ReviewWriterForm settings={organization.reviewWriter} canManage={canManageOrg} />
+        </Card>
+      ) : null}
 
       <Card>
         <CardHeader

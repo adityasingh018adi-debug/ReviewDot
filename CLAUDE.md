@@ -97,6 +97,14 @@ Next.js 15 (App Router) · React 18 · TypeScript · Tailwind v4 · Supabase · 
   derived by comparing against the stored draft, for the same reason.
 - `destination_url` on a review event comes from the outlet's configured
   destinations, not from the request.
+- **Review writer** (`src/lib/review-writer.ts`, `organizations.review_writer`,
+  0020): the business chooses whether customers write the review themselves, get
+  an AI draft, or pick. AI drafts come in 20 moods × 3 lengths × English,
+  Hinglish or Hindi. A mood is **style only**: none may imply a fact (family,
+  celebration, regular), and `groundingIssues` checks every draft whatever the
+  mood. The stored value always goes through `parseWriterSettings`; the scan
+  page and Settings fall back to defaults if the column is missing (42703), so
+  code that ships before 0020 is applied degrades instead of 404ing every scan.
 - 1–3★ customers go to the team first and get no AI draft, but the thank-you
   screen still offers the same public review links. Taking that offer away is
   review gating (Google policy, FTC 16 CFR 465) — e2e pins it.
@@ -251,5 +259,5 @@ npm run lint
 npm test           # Vitest
 npm run test:e2e   # Playwright (builds and starts the app itself)
 npm run db:migrate # apply outstanding migrations (tracked, once each)
-npm run db:test    # 255 database checks: isolation, auth, policy, flow, reporting, limits, team, channels, grants
+npm run db:test    # 259 database checks: isolation, auth, policy, flow, reporting, limits, team, channels, grants
 ```

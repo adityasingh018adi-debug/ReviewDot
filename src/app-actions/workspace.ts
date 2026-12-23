@@ -1,5 +1,6 @@
 'use server'
 
+import { parseWriterSettings } from '@/lib/review-writer'
 import { googleReviewLink } from '@/services/review-destination'
 
 import { cookies } from 'next/headers'
@@ -363,6 +364,47 @@ export async function updateOrganizationAction(form: FormData): Promise<ActionRe
   if (error) {
     reportError('outlet.write', error.message, { code: error.code })
     return { error: 'Could not save those details.' }
+  }
+
+  revalidatePath('/app', 'layout')
+  return { ok: true }
+}
+
+/**
+ * How customers' reviews get written. The form's values go through
+ * parseWriterSettings, so an unknown mood or mode is dropped rather than stored.
+ * Only org admins pass organizations_update, which is what 'org:update' mirrors.
+ */
+export async function updateReviewWriterAction(form: FormData): Promise<ActionResult> {
+  const active = await workspace()
+  if (!active) return NOT_LIVE
+
+  const moods = form.getAll('moods').filter((value): value is string => typeof value === 'string')
+  if (!moods.length) return { error: 'Pick at least one mood.' }
+  const languages = form.getAll('languages').filter((value): value is string => typeof value === 'string')
+
+  const settings = parseWriterSettings({
+    mode: field(form, 'mode'),
+    moods,
+    defaultMood: field(form, 'defaultMood'),
+    defaultLength: field(form, 'defaultLength'),
+    languages,
+  })
+
+  const supabase = await serverClient()
+  const { error } = await supabase
+    .from('organizations')
+    .update({ review_writer: settings })
+    .eq('id', active.organizationId)
+
+  if (error) {
+    reportError('outlet.write', error.message, { code: error.code })
+    return {
+      error:
+        error.code === '42703'
+          ? 'The database needs update 0020 before this can be saved.'
+          : 'Could not save the review writer settings.',
+    }
   }
 
   revalidatePath('/app', 'layout')

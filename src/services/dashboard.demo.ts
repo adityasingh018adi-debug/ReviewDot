@@ -1,3 +1,4 @@
+import { DEFAULT_WRITER } from '@/lib/review-writer'
 import {
   byOutlet,
   byProduct,
@@ -320,6 +321,7 @@ export class DemoDashboardRepo implements DashboardRepo {
       planCode: business.plan.toUpperCase(),
       planName: business.plan,
       subscriptionStatus: 'active',
+      reviewWriter: DEFAULT_WRITER,
     }
   }
 

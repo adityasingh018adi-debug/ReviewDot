@@ -1,3 +1,4 @@
+import type { ReviewWriterSettings } from '@/lib/review-writer'
 import type { DashboardScope } from './scope'
 
 /**
@@ -170,6 +171,8 @@ export type OrganizationDetail = {
   planCode: string | null
   planName: string | null
   subscriptionStatus: string | null
+  /** Already parsed: safe to render without further checks. */
+  reviewWriter: ReviewWriterSettings
 }
 
 export type TagRow = { tag: string; mentions: number; positive: number; avgRating: number | null }

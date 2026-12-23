@@ -335,4 +335,30 @@ select assert((select count(*) from notifications) = 0, 'a member may clear thei
 set local request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000a1';
 select assert((select count(*) from notifications) = 1, 'and only their own — the owner''s survived');
 
+-- ---------------------------------------------------------------- review writer (0020)
+
+set local request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000a5';
+update organizations set review_writer = '{"mode":"manual"}' where id = '0a000000-0000-0000-0000-000000000001';
+set local request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000a2';
+select assert(
+  (select review_writer from organizations where id = '0a000000-0000-0000-0000-000000000001') = '{}'::jsonb,
+  'staff cannot change how reviews are written'
+);
+update organizations set review_writer = '{"mode":"ai","moods":["warm"]}' where id = '0a000000-0000-0000-0000-000000000001';
+select assert(
+  (select review_writer->>'mode' from organizations where id = '0a000000-0000-0000-0000-000000000001') = 'ai',
+  'an admin can set the review writer'
+);
+update organizations set review_writer = '{"mode":"manual"}' where id = '0b000000-0000-0000-0000-000000000002';
+set local request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000b1';
+select assert(
+  (select review_writer from organizations where id = '0b000000-0000-0000-0000-000000000002') = '{}'::jsonb,
+  'nor can another organization''s admin'
+);
+do $$ begin
+  update organizations set review_writer = '["not","an","object"]' where id = '0b000000-0000-0000-0000-000000000002';
+  raise exception 'FAILED: review_writer accepted a non-object';
+exception when check_violation then raise notice 'ok  review_writer must be an object';
+end $$;
+
 rollback;

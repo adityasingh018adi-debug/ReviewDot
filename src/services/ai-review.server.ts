@@ -32,10 +32,15 @@ export class ClaudeReviewService implements AIReviewService {
       const caption = input.format === 'caption'
       const message = await client.messages.create({
         model: this.model,
-        max_tokens: caption ? 150 : 400,
+        // Room for the model's thinking as well as the text; the length the
+        // customer chose is set in the prompt, not by cutting the reply off.
+        max_tokens: 2000,
+        output_config: { effort: 'low' },
         system: caption ? CAPTION_SYSTEM_PROMPT : REVIEW_SYSTEM_PROMPT,
         messages: [{ role: 'user', content: buildReviewPrompt(input) }],
       })
+      // a refusal or a truncated reply is not a review
+      if (message.stop_reason !== 'end_turn') return this.fallback.draftReview(input)
 
       const text = message.content
         .map((block) => (block.type === 'text' ? block.text : ''))
