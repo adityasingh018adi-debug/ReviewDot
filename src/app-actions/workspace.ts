@@ -1,5 +1,7 @@
 'use server'
 
+import { googleReviewLink } from '@/services/review-destination'
+
 import { cookies } from 'next/headers'
 import { revalidatePath } from 'next/cache'
 import { serverClient } from '@/services/supabase.server'
@@ -77,7 +79,7 @@ export async function createOutletAction(form: FormData): Promise<ActionResult> 
       short_code: shortCode,
       city: field(form, 'city') || null,
       address: field(form, 'address') || null,
-      google_review_url: validUrl(reviewUrl),
+      google_review_url: googleReviewLink(reviewUrl),
     })
 
     if (!error) {
@@ -114,7 +116,7 @@ export async function updateOutletAction(form: FormData): Promise<ActionResult> 
       name,
       city: field(form, 'city') || null,
       address: field(form, 'address') || null,
-      google_review_url: validUrl(reviewUrl),
+      google_review_url: googleReviewLink(reviewUrl),
     })
     .eq('id', id)
 

@@ -122,9 +122,9 @@ export function ReviewFlow({
     setStep('done')
 
     if (publicId && !feedbackId.current) {
-      const saved = await submitFeedback(publicId, { rating, tags, comment, sessionId }).catch(
-        () => ({ feedbackId: null }),
-      )
+      const saved = await submitFeedback(publicId, { rating, tags, comment, sessionId }).catch(() => ({
+        feedbackId: null,
+      }))
       feedbackId.current = saved.feedbackId ?? null
     }
     if (publicId) await completeSession(publicId, sessionId).catch(() => {})
@@ -316,7 +316,12 @@ export function ReviewFlow({
 
       <header className="flex items-center justify-between gap-3 px-5 pt-4">
         <div className="min-w-0">
-          <p className={cn('truncate font-semibold tracking-tight text-ink', compact ? 'text-[15px]' : 'text-lg')}>
+          <p
+            className={cn(
+              'truncate font-semibold tracking-tight text-ink',
+              compact ? 'text-[15px]' : 'text-lg',
+            )}
+          >
             {context.organizationName}
           </p>
           <p className="truncate text-[12px] text-muted">
@@ -403,8 +408,7 @@ export function ReviewFlow({
                       {sending ? 'Sending…' : 'Send feedback'} <ArrowRight size={16} />
                     </Button>
                     <p className="mt-2.5 text-center text-[11px] text-faint">
-                      This goes straight to the {context.outletName} team. Nothing is posted
-                      publicly.
+                      This goes straight to the {context.outletName} team. Nothing is posted publicly.
                     </p>
                   </>
                 )}
@@ -468,106 +472,114 @@ export function ReviewFlow({
 
           {step === 'share' ? (
             <Panel key="share">
-              <h1 className={cn('font-semibold tracking-tight text-ink', heading)}>Where would you like to post it?</h1>
+              <h1 className={cn('font-semibold tracking-tight text-ink', heading)}>
+                {context.destinations.length ? 'Where would you like to post it?' : 'Your review is ready'}
+              </h1>
               <p className="mt-1.5 text-[12px] text-muted">
-                Share it straight from your phone, or copy it and we&rsquo;ll open the platform for
-                you. Keeping it private is fine too — your feedback already reached the team.
+                {context.destinations.length
+                  ? 'One tap copies your review and opens the page — just paste it and tap Post. Keeping it private is fine too: your feedback already reached the team.'
+                  : `Your feedback has reached the ${context.outletName} team. Copy your review if you’d like to post it yourself.`}
               </p>
 
               <div className="mt-5 space-y-3">
-                {context.destinations.map((destination) => {
-                  const isCaption = wantsCaption(destination.kind)
-                  return (
-                    <div
-                      key={destination.kind}
-                      className="rounded-2xl border border-line bg-raised p-3"
-                    >
-                      <div className="flex items-center gap-2">
-                        {destination.kind === 'google' ? <GoogleGlyph size={15} /> : null}
-                        <span className="flex-1 text-[13.5px] font-medium text-ink">
-                          {destination.label}
-                        </span>
-                      </div>
+                {[...context.destinations]
+                  .sort((a, b) => Number(b.kind === 'google') - Number(a.kind === 'google'))
+                  .map((destination) => {
+                    const isCaption = wantsCaption(destination.kind)
+                    return (
+                      <div key={destination.kind} className="rounded-2xl border border-line bg-raised p-3">
+                        <div className="flex items-center gap-2">
+                          {destination.kind === 'google' ? <GoogleGlyph size={15} /> : null}
+                          <span className="flex-1 text-[13.5px] font-medium text-ink">
+                            {destination.label}
+                          </span>
+                        </div>
 
-                      {isCaption ? (
-                        <div className="mt-2.5">
-                          {caption ? (
-                            editingCaption ? (
-                              <Textarea
-                                rows={3}
-                                value={caption}
-                                onChange={(event) => setCaption(event.target.value)}
-                                aria-label="Edit your Instagram caption"
-                              />
-                            ) : (
-                              <p className="rounded-xl border border-line bg-surface p-2.5 text-[13px] leading-relaxed text-ink-soft">
-                                {caption}
-                              </p>
-                            )
-                          ) : (
-                            <p className="text-[12px] leading-relaxed text-muted">
-                              A shorter version, for a caption rather than a review.
-                            </p>
-                          )}
-
-                          <div className="mt-2.5 flex flex-wrap gap-2">
+                        {isCaption ? (
+                          <div className="mt-2.5">
                             {caption ? (
-                              <>
-                                <Button size="sm" onClick={() => void shareReview(destination)}>
-                                  Share
-                                </Button>
-                                <Button
-                                  size="sm"
-                                  variant="secondary"
-                                  onClick={() => void copyAndOpen(destination)}
-                                >
-                                  <Copy size={13} /> Copy
-                                </Button>
-                                <Button
-                                  size="sm"
-                                  variant="ghost"
-                                  onClick={() => setEditingCaption((value) => !value)}
-                                >
-                                  <Pencil size={13} /> {editingCaption ? 'Done' : 'Edit'}
-                                </Button>
-                                <Button size="sm" variant="ghost" onClick={requestCaption}>
-                                  <RefreshCw size={13} />
-                                </Button>
-                              </>
+                              editingCaption ? (
+                                <Textarea
+                                  rows={3}
+                                  value={caption}
+                                  onChange={(event) => setCaption(event.target.value)}
+                                  aria-label="Edit your Instagram caption"
+                                />
+                              ) : (
+                                <p className="rounded-xl border border-line bg-surface p-2.5 text-[13px] leading-relaxed text-ink-soft">
+                                  {caption}
+                                </p>
+                              )
                             ) : (
-                              <Button
-                                size="sm"
-                                disabled={captioning}
-                                onClick={requestCaption}
-                              >
-                                <Sparkles size={13} />
-                                {captioning ? 'Writing…' : 'Generate Instagram caption'}
-                              </Button>
+                              <p className="text-[12px] leading-relaxed text-muted">
+                                A shorter version, for a caption rather than a review.
+                              </p>
                             )}
+
+                            <div className="mt-2.5 flex flex-wrap gap-2">
+                              {caption ? (
+                                <>
+                                  <Button size="sm" onClick={() => void shareReview(destination)}>
+                                    Share
+                                  </Button>
+                                  <Button
+                                    size="sm"
+                                    variant="secondary"
+                                    onClick={() => void copyAndOpen(destination)}
+                                  >
+                                    <Copy size={13} /> Copy
+                                  </Button>
+                                  <Button
+                                    size="sm"
+                                    variant="ghost"
+                                    onClick={() => setEditingCaption((value) => !value)}
+                                  >
+                                    <Pencil size={13} /> {editingCaption ? 'Done' : 'Edit'}
+                                  </Button>
+                                  <Button size="sm" variant="ghost" onClick={requestCaption}>
+                                    <RefreshCw size={13} />
+                                  </Button>
+                                </>
+                              ) : (
+                                <Button size="sm" disabled={captioning} onClick={requestCaption}>
+                                  <Sparkles size={13} />
+                                  {captioning ? 'Writing…' : 'Generate Instagram caption'}
+                                </Button>
+                              )}
+                            </div>
                           </div>
-                        </div>
-                      ) : (
-                        <div className="mt-2.5 flex gap-2">
-                          <Button
-                            size="sm"
-                            className="flex-1"
-                            onClick={() => void shareReview(destination)}
-                          >
-                            Share
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="secondary"
-                            className="flex-1"
-                            onClick={() => void copyAndOpen(destination)}
-                          >
-                            <Copy size={13} /> Copy &amp; open
-                          </Button>
-                        </div>
-                      )}
-                    </div>
-                  )
-                })}
+                        ) : destination.kind === 'google' ? (
+                          <div className="mt-2.5">
+                            <Button className="w-full" onClick={() => void copyAndOpen(destination)}>
+                              <GoogleGlyph size={15} /> Post on Google
+                            </Button>
+                            <p className="mt-2 text-[11.5px] leading-relaxed text-muted">
+                              Your review is copied. Google opens its review box — paste, pick your stars and
+                              tap Post. Google only accepts reviews from your own account.
+                            </p>
+                          </div>
+                        ) : (
+                          <div className="mt-2.5 flex gap-2">
+                            <Button
+                              size="sm"
+                              className="flex-1"
+                              onClick={() => void shareReview(destination)}
+                            >
+                              Share
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              className="flex-1"
+                              onClick={() => void copyAndOpen(destination)}
+                            >
+                              <Copy size={13} /> Copy &amp; open
+                            </Button>
+                          </div>
+                        )}
+                      </div>
+                    )
+                  })}
 
                 <Button variant="ghost" className="w-full" onClick={keepPrivate}>
                   Keep it private
@@ -576,7 +588,10 @@ export function ReviewFlow({
 
               <button
                 onClick={() => copy(draft)}
-                className="mt-4 inline-flex items-center gap-1.5 text-[12px] font-medium text-accent hover:underline"
+                className={cn(
+                  'mt-4 inline-flex items-center gap-1.5 font-medium text-accent hover:underline',
+                  context.destinations.length ? 'text-[12px]' : 'text-[14px]',
+                )}
               >
                 {copied ? <Check size={13} /> : <Copy size={13} />} {copied ? 'Copied' : 'Copy review text'}
               </button>
@@ -588,7 +603,12 @@ export function ReviewFlow({
               <span className="grid size-14 place-items-center rounded-2xl bg-brand-50 text-brand-700">
                 <Check size={26} />
               </span>
-              <h1 className={cn('mt-4 font-semibold tracking-tight text-ink', compact ? 'text-[18px]' : 'text-2xl')}>
+              <h1
+                className={cn(
+                  'mt-4 font-semibold tracking-tight text-ink',
+                  compact ? 'text-[18px]' : 'text-2xl',
+                )}
+              >
                 Thank you! ❤️
               </h1>
               <p className="mt-2 max-w-[260px] text-[13px] leading-relaxed text-muted">

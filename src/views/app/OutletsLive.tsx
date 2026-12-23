@@ -201,11 +201,11 @@ function OutletDialog({ outlet, onClose }: { outlet?: OutletDetail; onClose: () 
         </Field>
         <Field
           label="Google review link"
-          hint="Where customers are sent to post. Find it in your Google Business Profile."
+          hint="Opens Google's review box for customers. In Google Business Profile choose “Ask for reviews” and copy the link, or paste your Place ID (starts with ChIJ). Without it, customers get no Google button."
         >
           <Input
             name="googleReviewUrl"
-            type="url"
+            type="text"
             defaultValue={outlet?.googleReviewUrl ?? ''}
             placeholder="https://g.page/r/..."
           />

@@ -102,7 +102,7 @@ test.describe('customer experience', () => {
     await expect(page.getByRole('heading', { name: /Thank you/ })).toBeVisible()
   })
 
-  test('a happy customer gets Share and Copy for every configured platform', async ({ page }) => {
+  test('a happy customer posts to Google in one tap', async ({ page }) => {
     await fresh(page, '/r/demo')
     await page.getByRole('radio', { name: '5 stars' }).click()
     await page.getByRole('button', { name: 'Next' }).click()
@@ -111,10 +111,21 @@ test.describe('customer experience', () => {
     await expect(page.getByRole('button', { name: /Use This Review/ })).toBeVisible({ timeout: 15_000 })
     await page.getByRole('button', { name: /Use This Review/ }).click()
 
-    // Share uses the device where it can and falls back to copying; both are
-    // offered rather than one "Post on X" button that only ever opened a tab.
-    await expect(page.getByRole('button', { name: 'Share', exact: true }).first()).toBeVisible()
-    await expect(page.getByRole('button', { name: /Copy & open/ }).first()).toBeVisible()
+    // Google cannot take a review on anyone's behalf, so its button copies the
+    // review and opens Google's review box: one tap, then paste and Post.
+    // Answer Google's address here, so the test checks where the tab goes
+    // without depending on reaching Google.
+    await page.context().route(/https:\/\/(g\.page|search\.google\.com)\//, (route) =>
+      route.fulfill({ status: 200, contentType: 'text/html', body: '<title>Google review</title>' }),
+    )
+    const google = page.getByRole('button', { name: 'Post on Google' })
+    await expect(google).toBeVisible()
+    const [popup] = await Promise.all([page.waitForEvent('popup'), google.click()])
+    await popup.waitForLoadState()
+    expect(popup.url()).toMatch(/g\.page|google\.com/)
+    await popup.close()
+    await expect(page.getByText(/Your review is copied/).first()).toBeVisible()
+
     // Instagram asks for a caption instead of reusing the long review
     await expect(page.getByRole('button', { name: /Generate Instagram caption/ })).toBeVisible()
   })

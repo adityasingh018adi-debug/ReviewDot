@@ -55,6 +55,32 @@ export class LocalReviewDestinationService implements ReviewDestinationService {
   }
 }
 
+/**
+ * Turns what an owner pastes as their Google review link into one that opens
+ * Google's "write a review" box directly.
+ *
+ * Google gives this link out in Business Profile ("Ask for reviews", a
+ * g.page/r/…/review address), and that is kept as it is. A bare Place ID
+ * (ChIJ…) becomes the documented writereview URL. Anything else must be an
+ * http(s) URL, or nothing is saved. There is no way to post a review for a
+ * customer: Google only accepts one from their own account, so the best a
+ * link can do is open the box with the stars showing.
+ */
+export function googleReviewLink(raw: string): string | null {
+  const value = raw.trim()
+  if (!value) return null
+  if (/^ChIJ[\w-]{10,}$/.test(value)) {
+    return `https://search.google.com/local/writereview?placeid=${value}`
+  }
+  try {
+    const url = new URL(value)
+    if (url.protocol !== 'https:' && url.protocol !== 'http:') return null
+    return url.toString()
+  } catch {
+    return null
+  }
+}
+
 /** Builds the destination list an outlet exposes, skipping anything unconfigured. */
 export function destinationsFrom(outlet: {
   googleReviewUrl?: string | null
