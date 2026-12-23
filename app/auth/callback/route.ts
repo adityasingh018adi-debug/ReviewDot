@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { serverClient } from '@/services/supabase.server'
 import { isSupabaseConfigured } from '@/services/supabase'
 import { SupabaseAuthService } from '@/services/auth.server'
-import { safeNextPath } from '@/lib/site-url'
+import { safeNextPath, siteUrl } from '@/lib/site-url'
 
 /**
  * Where Supabase sends the browser back to after an email confirmation, a
@@ -11,12 +11,18 @@ import { safeNextPath } from '@/lib/site-url'
  *
  * `next` comes from the query string, so it is sanitised before use — otherwise
  * this route would be an open redirect wearing an authentication badge.
+ *
+ * Redirects are built on the configured site URL, never on the request's own
+ * origin. Behind Hostinger's proxy, Next sees the address the Node process is
+ * bound to, so `request.nextUrl.origin` is `https://0.0.0.0:3000` and a failed
+ * Google sign-in sent people to "This site can't be reached".
  */
 
 export const dynamic = 'force-dynamic'
 
 export async function GET(request: NextRequest) {
-  const { searchParams, origin } = request.nextUrl
+  const { searchParams } = request.nextUrl
+  const origin = siteUrl()
   // Empty rather than '/app', so a round trip with no destination of its own
   // can be decided from what the account actually has.
   const next = safeNextPath(searchParams.get('next'), '')
