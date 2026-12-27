@@ -4,9 +4,9 @@ Status as of this audit (27 December 2026). ✅ done and verified · ⚠️ part
 
 ## Security
 
-- 🟡 Anonymous direct writes closed (C1) — fixed in code and migration 0022; ✅ once 0022 runs in production
-- 🟡 Business admins cannot take over ownership (H1) — fixed in 0022 + Team page; ✅ once 0022 runs in production
-- ⚠️ Users cannot make themselves platform admin: in code yes, production unverified (C3)
+- ✅ Anonymous direct writes closed (C1) — 0022 applied in production 28 Dec 2026, verified
+- ✅ Business admins cannot take over ownership (H1) — 0022 applied in production, verified
+- ✅ Users cannot make themselves platform admin (C3) — 0021 applied in production 28 Dec 2026, verified
 - ✅ RLS on every table, tenant isolation tested with two organizations
 - ✅ Secrets server-only; bundle check in e2e; no public source maps
 - ✅ Security headers (CSP, HSTS, nosniff, Referrer-Policy, frame denial)
@@ -19,7 +19,7 @@ Status as of this audit (27 December 2026). ✅ done and verified · ⚠️ part
 
 ## Product honesty and legal
 
-- 🟡 No fabricated statistics or testimonials (C2) — removed in code; ✅ once deployed
+- ✅ No fabricated statistics or testimonials (C2) — live in build `phase0-security`, verified
 - ❌ One consistent price list; no unbuilt features advertised (H2)
 - ✅ Privacy Policy, Terms, Contact pages
 - ⚠️ Legal pages reviewed by a lawyer; jurisdiction confirmed
