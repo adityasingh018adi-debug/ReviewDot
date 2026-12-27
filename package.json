@@ -3,7 +3,7 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "description": "ReviewDot — QR-powered customer experience and review intelligence platform",
+  "description": "ReviewDot \u2014 QR-powered customer experience and review intelligence platform",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
@@ -26,12 +26,11 @@
     "@supabase/supabase-js": "^2.117.0",
     "framer-motion": "^11.18.2",
     "lucide-react": "^0.474.0",
-    "next": "^15.5.26",
+    "next": "^15.5.31",
     "nodemailer": "^11.1.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "react-router-dom": "^6.28.2",
-    "zod": "^4.6.5",
+    "zod": "^4.6.7",
     "zustand": "^5.0.3"
   },
   "devDependencies": {
@@ -53,5 +52,10 @@
   },
   "engines": {
     "node": ">=20"
+  },
+  "overrides": {
+    "next": {
+      "postcss": "^8.5.35"
+    }
   }
 }

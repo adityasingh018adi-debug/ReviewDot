@@ -33,12 +33,18 @@ test.describe('marketing site', () => {
     }
   })
 
-  test('labels its sample testimonials as samples', async ({ page }) => {
-    // These are written copy, not quotes from named customers. The page has to
-    // say so — invented praise presented as genuine endorsement is regulated,
-    // not merely impolite.
+  test('makes no claim it cannot back up', async ({ page }) => {
+    // No customer counters, review totals or testimonials until they are real
+    // and permitted: invented figures and endorsements are misleading
+    // advertising. The dashboard preview says it is demo data.
     await page.goto('/')
-    await expect(page.getByText(/Sample testimonials/i)).toBeVisible()
+    const body = await page.locator('body').innerText()
+    for (const claim of [/10K\+/, /1M\+/, /10,000\+/, /\+62%/, /Real businesses/i, /What Our Customers Say/i]) {
+      expect(body).not.toMatch(claim)
+    }
+    await expect(page.getByText('Demo data', { exact: true })).toBeVisible()
+    await page.goto('/resources')
+    expect(await page.locator('body').innerText()).not.toMatch(/million scans/i)
   })
 
   test('runs the AI review writer demo', async ({ page }) => {
@@ -158,6 +164,18 @@ test.describe('customer experience', () => {
     await expect(page.getByRole('button', { name: /Share/ })).toHaveCount(0)
     // Not gated: the same platforms a happy customer sees, offered neutrally.
     await expect(page.getByRole('button', { name: /Review on Google/ })).toBeVisible()
+  })
+
+  test('the scan page ships names and links, never internal ids', async ({ request }) => {
+    // Ids in the page were what let anyone write feedback for any business
+    // straight to the database (audit C1). Every step re-resolves them from
+    // the public code on the server, so the browser has no use for them.
+    const html = await (await request.get('/r/demo')).text()
+    expect(html).toContain('Love')
+    for (const key of ['campaignId', 'organizationId', 'outletId', 'productId']) {
+      expect(html).not.toContain(key)
+    }
+    expect(html).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i)
   })
 
   test('an unknown code never reveals a business', async ({ page }) => {

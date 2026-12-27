@@ -1,5 +1,25 @@
 # ReviewDot — Test Results
 
+## Phase 0 (security fixes) — branch `claude/admiring-tesla-6oi1pi`
+
+Run on 27 December 2026 after migration 0022 and the Phase 0 code changes, local database only.
+
+| Suite | Result |
+|---|---|
+| Lint / type check / build | **pass** |
+| Unit (Vitest) | **310 passed** / 310, 44 files (+ `scan-context.test.ts`, team-role mirror tests) |
+| End-to-end (Playwright) | **26 passed** / 26 (+ "scan page ships names and links, never internal ids"; the sample-testimonial test became "makes no claim it cannot back up") |
+| Database | **308 passed**, 0 failed (+ `membership_test.sql`, 18; campaign-pinning and refusal checks in `rls_test`, `flow_test`, `grants_test`) |
+| `npm audit` | **0 vulnerabilities** (production and dev) |
+| Probe `anon_direct_insert.sql` | **refused**: `permission denied for table customer_feedback` |
+| Probe `admin_takeover.sql` | **refused**: `you cannot raise your own role` |
+
+Three existing database tests asserted the vulnerable behaviour ("anonymous may leave feedback") and were rewritten to assert the opposite. That is why the suite never caught C1.
+
+---
+
+## Baseline (before Phase 0)
+
 Run on 27 December 2026 at commit `3d1195e`, in a clean cloud container (Node 22, Postgres 16 with a Supabase `auth` stand-in, Chromium for Playwright).
 
 ## Existing suites

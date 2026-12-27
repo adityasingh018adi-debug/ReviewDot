@@ -19,7 +19,7 @@ import {
   type ReviewLanguage,
   type ReviewLength,
 } from '@/lib/review-writer'
-import type { ScanContext } from '@/services/scan-context'
+import type { PublicScanContext } from '@/services/scan-context'
 import type { Destination, ReviewEventKind } from '@/services/types'
 import { wantsCaption } from '@/services/review-destination'
 import {
@@ -81,7 +81,7 @@ export function ReviewFlow({
   initialRating = 0,
   compact = false,
 }: {
-  context: ScanContext
+  context: PublicScanContext
   /**
    * The scanned code. Its presence is what turns persistence on: the landing
    * page renders this same flow as a mockup and passes nothing, so no row is

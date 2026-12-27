@@ -69,6 +69,13 @@ Next.js 15 (App Router) · React 18 · TypeScript · Tailwind v4 · Supabase · 
   (to its owners), and 1–3★ feedback (to owners/admins, capped at 20 an hour per
   business). All run in `after()`, so a customer or sign-up never waits on mail,
   and a failure logs a recipient count, never an address or body.
+- **The public key writes nothing** (0022). The scan journey's rows are written only by the server
+  with the service role; `app_pin_to_campaign()` sets their `organization_id`/`outlet_id` from the
+  campaign whatever was sent, and the scan page's client code gets `PublicScanContext` (names and
+  links, no ids). Memberships change only through `app_guard_membership()`: owners manage owners
+  and admins, admins manage the roles below, nobody raises their own role, the last owner stays;
+  members are added only by invitation, and only owners invite owners or admins.
+  `src/lib/permissions.ts` (`assignableRoles`, `canRemoveMember`, `invitableRoles`) mirrors it.
 - `profiles` and `organizations` updates are **column-granted** (0021):
   `is_platform_admin`, `email` (which `app_accept_invite()` trusts),
   `approval_status`, `is_suspended`, slug and short code are never the user's
@@ -264,6 +271,9 @@ deploy.
 - The 30-day demo window reproduces the product's reference figures exactly (1,248 scans, 326 reviews,
   4.7★, 26.1%, and the product table). `src/lib/data.test.ts` asserts them — if a change moves those
   numbers, that is a bug in the change, not the test.
+- **Marketing copy states only what is true today.** No invented counters, review totals or
+  testimonials (removed after the 2026-12 audit, finding C2); demo figures carry a "Demo data"
+  label. `makes no claim it cannot back up` in e2e pins it.
 - QR codes render dark-on-light in both themes; inverted codes fail on many phone scanners.
 - Chart colours come from the validated tokens in `src/index.css` (`--color-chart-*`, `--color-rank-*`).
   New series use the next token, never an ad-hoc hex.
@@ -278,5 +288,5 @@ npm run lint
 npm test           # Vitest
 npm run test:e2e   # Playwright (builds and starts the app itself)
 npm run db:migrate # apply outstanding migrations (tracked, once each)
-npm run db:test    # 278 database checks: isolation, auth, policy, flow, reporting, limits, team, channels, grants
+npm run db:test    # 308 database checks: isolation, auth, policy, flow, reporting, limits, team, channels, grants
 ```

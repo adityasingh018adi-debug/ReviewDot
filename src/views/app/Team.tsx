@@ -7,7 +7,14 @@ import { PageHeader } from '@/components/layout/PageHeader'
 import { Button } from '@/components/ui/Button'
 import { Field, Input, Select } from '@/components/ui/Field'
 import { Badge } from '@/components/ui/Badge'
-import { ROLE_DESCRIPTIONS, ROLE_LABELS, ROLES, type Role } from '@/lib/permissions'
+import {
+  ROLE_DESCRIPTIONS,
+  ROLE_LABELS,
+  assignableRoles,
+  canRemoveMember,
+  invitableRoles,
+  type Role,
+} from '@/lib/permissions'
 import {
   createInviteAction,
   removeMemberAction,
@@ -28,11 +35,14 @@ export function Team({
   invites,
   currentUserId,
   canManageTeam,
+  actorRole,
 }: {
   team: TeamMember[]
   invites: PendingInvite[]
   currentUserId: string
   canManageTeam: boolean
+  /** The signed-in person's role here; decides which changes are offered. */
+  actorRole: Role
 }) {
   return (
     <div className="space-y-6">
@@ -55,10 +65,11 @@ export function Team({
               member={member}
               isSelf={member.userId === currentUserId}
               canManage={canManageTeam}
+              actorRole={actorRole}
             />
           ))}
         </div>
-        {canManageTeam ? <InviteSection invites={invites} /> : null}
+        {canManageTeam ? <InviteSection invites={invites} roles={invitableRoles(actorRole)} /> : null}
       </Card>
     </div>
   )
@@ -68,11 +79,15 @@ function MemberRow({
   member,
   isSelf,
   canManage,
+  actorRole,
 }: {
   member: TeamMember
   isSelf: boolean
   canManage: boolean
+  actorRole: Role
 }) {
+  const options = isSelf ? [] : assignableRoles(actorRole, member.role as Role, false)
+  const removable = !isSelf && canRemoveMember(actorRole, member.role as Role)
   const [error, setError] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
 
@@ -101,7 +116,7 @@ function MemberRow({
           <p className="truncate text-[12px] text-muted">{member.email}</p>
         </div>
 
-        {canManage && !isSelf ? (
+        {canManage && options.length > 0 ? (
           <>
             <Select
               className="h-9 w-auto text-[13px]"
@@ -115,24 +130,26 @@ function MemberRow({
                 void run(setMemberRoleAction, form)
               }}
             >
-              {ROLES.map((role) => (
+              {options.map((role) => (
                 <option key={role} value={role}>
-                  {ROLE_LABELS[role as Role]}
+                  {ROLE_LABELS[role]}
                 </option>
               ))}
             </Select>
-            <Button
-              size="sm"
-              variant="ghost"
-              disabled={pending}
-              onClick={() => {
-                const form = new FormData()
-                form.set('memberId', member.id)
-                void run(removeMemberAction, form)
-              }}
-            >
-              Remove
-            </Button>
+            {removable ? (
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={pending}
+                onClick={() => {
+                  const form = new FormData()
+                  form.set('memberId', member.id)
+                  void run(removeMemberAction, form)
+                }}
+              >
+                Remove
+              </Button>
+            ) : null}
           </>
         ) : (
           <Badge tone="neutral">{ROLE_LABELS[member.role as Role] ?? member.role}</Badge>
@@ -165,7 +182,7 @@ function MemberRow({
  * address it was issued to — so a forwarded link still cannot let the wrong
  * person in, and showing it is no weaker than mailing it.
  */
-function InviteSection({ invites }: { invites: PendingInvite[] }) {
+function InviteSection({ invites, roles }: { invites: PendingInvite[]; roles: Role[] }) {
   const [error, setError] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
   const [issued, setIssued] = useState<{ email: string; url: string } | null>(null)
@@ -208,9 +225,9 @@ function InviteSection({ invites }: { invites: PendingInvite[] }) {
         </Field>
         <Field label="Role" className="w-[170px]">
           <Select name="role" defaultValue="STAFF">
-            {ROLES.map((role) => (
+            {roles.map((role) => (
               <option key={role} value={role}>
-                {ROLE_LABELS[role as Role]}
+                {ROLE_LABELS[role]}
               </option>
             ))}
           </Select>
@@ -248,8 +265,8 @@ function IssuedLink({ email, url }: { email: string; url: string }) {
   return (
     <div className="mt-3 rounded-2xl border border-line bg-raised p-3.5">
       <p className="text-[13px] text-ink">
-        Invitation ready for <span className="font-medium">{email}</span>. Send them this link — it
-        works once, for that address, and expires in 14 days.
+        Invitation ready for <span className="font-medium">{email}</span>. Send them this link — it works
+        once, for that address, and expires in 14 days.
       </p>
       <div className="mt-2 flex items-center gap-2">
         <Input readOnly value={url} aria-label="Invitation link" className="font-mono text-[12px]" />

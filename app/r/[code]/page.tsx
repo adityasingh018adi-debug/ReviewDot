@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { ArrowLeft, QrCode } from 'lucide-react'
 import { ReviewFlow } from '@/components/review/ReviewFlow'
 import { LogoMark } from '@/components/ui/Logo'
-import { resolveScan } from '@/services/scan-context'
+import { resolveScan, toPublicScanContext } from '@/services/scan-context'
 import { recordScan } from '@/app-actions/feedback'
 
 /**
@@ -74,7 +74,7 @@ export default async function ScanPage({ params }: { params: Promise<{ code: str
           </span>
         </div>
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-t-3xl border border-b-0 border-line bg-surface shadow-card">
-          <ReviewFlow context={context} publicId={code} sessionId={sessionId} />
+          <ReviewFlow context={toPublicScanContext(context)} publicId={code} sessionId={sessionId} />
         </div>
       </div>
     </div>

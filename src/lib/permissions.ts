@@ -107,3 +107,37 @@ export const ROLE_DESCRIPTIONS: Record<Role, string> = {
   OUTLET_MANAGER: 'Runs one outlet: its campaigns, feedback and analytics.',
   STAFF: 'Handles feedback for their assigned outlets.',
 }
+
+/* ---------------------------------------------------------- team management */
+
+/**
+ * Who may give whom which role. Mirrors app_guard_membership() and
+ * app_guard_invite() (0022): owners manage everyone; admins manage the roles
+ * below admin; nobody raises their own role, though anyone may step down.
+ */
+const RANK: Record<Role, number> = { OWNER: 5, ADMIN: 4, REGIONAL_MANAGER: 3, OUTLET_MANAGER: 2, STAFF: 1 }
+const MANAGED_BY_OWNERS_ONLY: Role[] = ['OWNER', 'ADMIN']
+
+/** Roles `actor` may set on a member who currently holds `target`. Empty: not editable. */
+export function assignableRoles(actor: Role, target: Role, isSelf: boolean): Role[] {
+  if (isSelf) return ROLES.filter((role) => RANK[role] <= RANK[target])
+  if (actor === 'OWNER') return [...ROLES]
+  if (actor === 'ADMIN' && !MANAGED_BY_OWNERS_ONLY.includes(target)) {
+    return ROLES.filter((role) => !MANAGED_BY_OWNERS_ONLY.includes(role))
+  }
+  return []
+}
+
+/** Whether `actor` may remove a member holding `target`. Owners are never removed directly. */
+export function canRemoveMember(actor: Role, target: Role): boolean {
+  if (target === 'OWNER') return false
+  if (actor === 'OWNER') return true
+  return actor === 'ADMIN' && !MANAGED_BY_OWNERS_ONLY.includes(target)
+}
+
+/** Roles `actor` may invite someone into. */
+export function invitableRoles(actor: Role): Role[] {
+  if (actor === 'OWNER') return [...ROLES]
+  if (actor === 'ADMIN') return ROLES.filter((role) => !MANAGED_BY_OWNERS_ONLY.includes(role))
+  return []
+}

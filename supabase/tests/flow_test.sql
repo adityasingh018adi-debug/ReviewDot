@@ -152,16 +152,30 @@ select assert(
 set local role anon;
 set local request.jwt.claim.sub = '';
 
--- opening a session and leaving feedback is the whole point of the scan page
-insert into customer_sessions (organization_id, outlet_id, campaign_id)
-values ('f1000000-0000-0000-0000-000000000001', 'f2000000-0000-0000-0000-00000000000a',
-        'f4000000-0000-0000-0000-00000000000a');
-select assert(true, 'anonymous may open a session on a live campaign');
+-- The scan page writes through the server (service role). Nobody holding the
+-- public key may write the journey directly: that is how fake feedback for any
+-- business was possible before 0022.
+do $$
+begin
+  insert into customer_sessions (organization_id, outlet_id, campaign_id)
+  values ('f1000000-0000-0000-0000-000000000001', 'f2000000-0000-0000-0000-00000000000a',
+          'f4000000-0000-0000-0000-00000000000a');
+  raise exception 'FAILED: anonymous opened a session directly';
+exception when insufficient_privilege then
+  raise notice 'ok  anonymous cannot open a session directly';
+end;
+$$;
 
-insert into customer_feedback (organization_id, outlet_id, campaign_id, rating, comment)
-values ('f1000000-0000-0000-0000-000000000001', 'f2000000-0000-0000-0000-00000000000a',
-        'f4000000-0000-0000-0000-00000000000a', 4, 'Second visit, still good.');
-select assert(true, 'anonymous may leave feedback on a live campaign');
+do $$
+begin
+  insert into customer_feedback (organization_id, outlet_id, campaign_id, rating, comment)
+  values ('f1000000-0000-0000-0000-000000000001', 'f2000000-0000-0000-0000-00000000000a',
+          'f4000000-0000-0000-0000-00000000000a', 1, 'fake');
+  raise exception 'FAILED: anonymous wrote feedback directly';
+exception when insufficient_privilege then
+  raise notice 'ok  anonymous cannot write feedback directly';
+end;
+$$;
 
 -- forging the things that carry provenance is not
 do $$ begin
@@ -192,8 +206,8 @@ set local role authenticated;
 set local request.jwt.claim.sub = 'f0000000-0000-0000-0000-00000000000a';
 
 select assert((select count(*) from qr_scans) = 1, 'the owner sees the scan');
-select assert((select count(*) from customer_sessions) = 2, 'the owner sees both sessions');
-select assert((select count(*) from customer_feedback) = 2, 'the owner sees both pieces of feedback');
+select assert((select count(*) from customer_sessions) = 1, 'the owner sees the session (anonymous could not add one)');
+select assert((select count(*) from customer_feedback) = 1, 'the owner sees the feedback (anonymous could not add any)');
 select assert((select count(*) from ai_review_drafts) = 1, 'the owner sees the draft');
 select assert((select count(*) from review_events) = 1, 'the owner sees the destination click');
 

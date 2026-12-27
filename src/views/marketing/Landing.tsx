@@ -37,14 +37,13 @@ import { cn, formatNumber } from '@/lib/utils'
 /**
  * The marketing home page.
  *
- * Two things about the figures here, because they are not the same kind of
- * number as the ones inside the product. The hero counters (10K+ businesses,
- * 1M+ reviews, 4.8★, +62%), the dashboard preview and the testimonials are
- * **illustrative marketing copy**, not measurements — see the note in README.
- * Nothing on this page is read from a database, and nothing inside a signed-in
- * account is ever allowed to work this way: there, every figure comes from that
- * business's own rows. Replace the testimonials with real ones as soon as there
- * are real ones to use.
+ * Every claim here has to be true of the product today. There are no customer
+ * counters, review totals or testimonials: invented figures and endorsements
+ * are misleading advertising (Consumer Protection Act 2019, CCPA guidelines
+ * 2022), and a review product that fakes its own reviews has nothing left to
+ * sell. The dashboard preview is labelled as demo data. Add testimonials back
+ * only with a real customer's written permission, and figures only once they
+ * can be measured.
  */
 
 /* ------------------------------------------------------------------ hero */
@@ -162,10 +161,10 @@ function HeroScene() {
 /* ----------------------------------------------------------------- stats */
 
 const STATS = [
-  { icon: Store, value: '10K+', label: 'Businesses' },
-  { icon: Sparkles, value: '1M+', label: 'Customer Reviews' },
-  { icon: Star, value: '4.8★', label: 'Average Rating' },
-  { icon: TrendingUp, value: '+62%', label: 'Increase in Reviews' },
+  { icon: ScanLine, value: 'No app', label: 'Customers just scan with their camera' },
+  { icon: Store, value: 'Every outlet', label: 'One dashboard for all of them' },
+  { icon: Sparkles, value: '3 languages', label: 'English, Hinglish and Hindi drafts' },
+  { icon: Star, value: 'Every rating', label: 'Offered the public review link' },
 ]
 
 function StatsBar() {
@@ -566,9 +565,15 @@ function DashboardPreview() {
     <section className="mx-auto mt-16 max-w-6xl px-5">
       <Reveal>
         <div className="rounded-3xl border border-line bg-surface p-5 shadow-card sm:p-6">
-          <PillarHead icon={LayoutGrid} title="Powerful Dashboard" />
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <PillarHead icon={LayoutGrid} title="Powerful Dashboard" />
+            <span className="rounded-full border border-line bg-canvas px-2.5 py-1 text-[11px] font-medium text-muted">
+              Demo data
+            </span>
+          </div>
           <p className="mt-1.5 text-[12.5px] text-muted">
-            All your reviews, feedback, analytics and outlets in one place.
+            All your reviews, feedback, analytics and outlets in one place. The figures below are sample data
+            from our demo café, not results from a real business.
           </p>
 
           <div className="mt-5 grid gap-4 lg:grid-cols-[130px_1fr_215px]">
@@ -738,76 +743,6 @@ function Segments() {
   )
 }
 
-/* ------------------------------------------------------------ testimonials */
-
-/**
- * Sample testimonials.
- *
- * These are written copy, not quotes from named customers — the page labels
- * them as samples for that reason. Swap them for real ones, with permission,
- * as soon as there are real ones; presenting invented praise as genuine
- * endorsement is the kind of thing that is regulated, not merely impolite.
- */
-const TESTIMONIALS = [
-  {
-    quote: 'Our Google reviews increased by 68% in just 2 months. Very easy to use!',
-    name: 'Rohan Mehta',
-    role: 'Love & Latte Café',
-  },
-  {
-    quote: 'The AI review feature is amazing. Customers love it and it saves us time.',
-    name: 'Priya Shah',
-    role: 'Cloud Kitchen Brand',
-  },
-  {
-    quote: 'Finally a tool that works for multiple outlets. Great support and insights.',
-    name: 'Amit Verma',
-    role: 'Restaurant Chain',
-  },
-]
-
-function Testimonials() {
-  return (
-    <section className="mx-auto mt-16 max-w-6xl px-5">
-      <div className="text-center">
-        <h2 className="font-display text-[28px] font-bold tracking-tight text-ink sm:text-[34px]">
-          What Our Customers Say
-        </h2>
-        <p className="mt-2 text-[14px] text-muted">Real businesses. Real results.</p>
-      </div>
-      <div className="mt-8 grid gap-4 lg:grid-cols-3">
-        {TESTIMONIALS.map((item, index) => (
-          <Reveal key={item.name} delay={index * 0.05}>
-            <figure className="h-full rounded-2xl border border-line bg-surface p-5 shadow-soft">
-              <blockquote className="text-[13.5px] leading-relaxed text-ink-soft">
-                &ldquo;{item.quote}&rdquo;
-              </blockquote>
-              <figcaption className="mt-4 flex items-center gap-2.5">
-                <span className="grid size-9 shrink-0 place-items-center rounded-full bg-brand-100 text-[12px] font-bold text-brand-800">
-                  {item.name
-                    .split(' ')
-                    .map((part) => part[0])
-                    .join('')}
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[13px] font-semibold text-ink">
-                    {item.name}
-                  </span>
-                  <span className="block truncate text-[11.5px] text-muted">{item.role}</span>
-                </span>
-                <Stars value={5} size={13} />
-              </figcaption>
-            </figure>
-          </Reveal>
-        ))}
-      </div>
-      <p className="mt-4 text-center text-[11.5px] text-faint">
-        Sample testimonials, shown to illustrate the product.
-      </p>
-    </section>
-  )
-}
-
 /* ----------------------------------------------------------------- pricing */
 
 const PLANS = [
@@ -933,7 +868,7 @@ function CtaBand() {
             Into a Review.
           </h2>
           <p className="mt-1.5 text-[13px] text-white/75">
-            Join 10,000+ businesses using ReviewDot.
+            Set up your first QR code today. No card needed.
           </p>
         </div>
         <div className="flex flex-wrap gap-3">
@@ -967,7 +902,6 @@ export function Landing() {
       <Pillars />
       <DashboardPreview />
       <Segments />
-      <Testimonials />
       <Pricing />
       <CtaBand />
     </motion.main>

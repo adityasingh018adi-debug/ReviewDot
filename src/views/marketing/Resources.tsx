@@ -42,7 +42,7 @@ export function Resources() {
           <SectionHeading
             as="h1"
             eyebrow="Resources"
-            title="Everything we learned from a million scans."
+            title="Practical guides for getting more honest feedback."
             description="Practical guides for getting codes printed, scanned and acted on."
           />
         </div>

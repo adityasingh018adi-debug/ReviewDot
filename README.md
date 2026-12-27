@@ -134,11 +134,9 @@ After a deploy, confirm the live site actually changed before calling it shipped
 
 ## Notes
 
-- The marketing home page carries illustrative copy, clearly separated from anything the product
-  measures: the hero counters (10K+ / 1M+ / 4.8★ / +62%), the dashboard preview figures and the
-  three testimonials. The testimonials are labelled as samples on the page itself, and an e2e test
-  keeps that label there — invented praise presented as genuine endorsement is regulated, not just
-  impolite. Replace them with real quotes, with permission, as soon as there are any.
+- Marketing pages make no claim the product cannot back up: no customer counters, review totals
+  or testimonials. The dashboard preview is labelled "Demo data", and an e2e test fails if the old
+  invented figures come back. Add a testimonial only with a real customer's written permission.
 - The category and hero imagery is brand-tinted gradient, not photography. The slots are laid out
   for real photos; dropping them in needs no layout change.
 - The model key is server-side only. AI runs behind `/api/ai/*` and the browser never holds a key;

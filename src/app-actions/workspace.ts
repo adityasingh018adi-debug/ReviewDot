@@ -10,6 +10,7 @@ import { ACTIVE_ORG_COOKIE, getWorkspaceSession } from '@/services/auth.server'
 import { isSupabaseConfigured } from '@/services/supabase'
 import { generatePublicId, referenceCode, shortCodeFor } from '@/lib/qr-identity'
 import { reportError } from '@/lib/observability'
+import { assignableRoles, canRemoveMember, invitableRoles, type Role } from '@/lib/permissions'
 import { checkQuota } from '@/services/quota.server'
 
 /**
@@ -38,6 +39,13 @@ async function workspace() {
   if (!isSupabaseConfigured()) return null
   const session = await getWorkspaceSession()
   return session?.active ? session.active : null
+}
+
+/** The active workspace plus who is acting in it, for rules about oneself. */
+async function workspaceWithUser() {
+  if (!isSupabaseConfigured()) return null
+  const session = await getWorkspaceSession()
+  return session?.active ? { ...session.active, userId: session.user.id } : null
 }
 
 /** Anything a customer could be sent to has to be somewhere we meant to send them. */
@@ -414,7 +422,7 @@ export async function updateReviewWriterAction(form: FormData): Promise<ActionRe
 const ROLES = ['OWNER', 'ADMIN', 'REGIONAL_MANAGER', 'OUTLET_MANAGER', 'STAFF']
 
 export async function setMemberRoleAction(form: FormData): Promise<ActionResult> {
-  const active = await workspace()
+  const active = await workspaceWithUser()
   if (!active) return NOT_LIVE
 
   const memberId = field(form, 'memberId')
@@ -434,6 +442,15 @@ export async function setMemberRoleAction(form: FormData): Promise<ActionResult>
 
   if (!member) return { error: 'That member is not available.' }
 
+  const isSelf = member.user_id === active.userId
+  if (!assignableRoles(active.role as Role, member.role as Role, isSelf).includes(role as Role)) {
+    return {
+      error: isSelf
+        ? 'You cannot raise your own role.'
+        : 'Only an owner can change owners and admins, or make someone an admin.',
+    }
+  }
+
   if (member.role === 'OWNER' && role !== 'OWNER') {
     const { count } = await supabase
       .from('organization_members')
@@ -447,6 +464,7 @@ export async function setMemberRoleAction(form: FormData): Promise<ActionResult>
   }
 
   const { error } = await supabase.from('organization_members').update({ role }).eq('id', memberId)
+  if (error?.code === '42501') return { error: error.message.replace(/^./, (c) => c.toUpperCase()) + '.' }
   if (error) {
     reportError('outlet.write', error.message, { code: error.code })
     return { error: 'Could not change that role.' }
@@ -472,6 +490,9 @@ export async function removeMemberAction(form: FormData): Promise<ActionResult> 
 
   if (!member) return { error: 'That member is not available.' }
   if (member.role === 'OWNER') return { error: 'Transfer ownership before removing an owner.' }
+  if (!canRemoveMember(active.role as Role, member.role as Role)) {
+    return { error: 'Only an owner can remove an admin.' }
+  }
 
   const { error } = await supabase.from('organization_members').delete().eq('id', memberId)
   if (error) {
@@ -502,6 +523,9 @@ export async function createInviteAction(form: FormData): Promise<InviteResult> 
   const role = field(form, 'role') || 'STAFF'
   if (!email) return { error: 'Enter an email address.' }
   if (!ROLES.includes(role)) return { error: 'Choose a role.' }
+  if (!invitableRoles(active.role as Role).includes(role as Role)) {
+    return { error: 'Only an owner can invite owners and admins.' }
+  }
 
   const supabase = await serverClient()
   const { data, error } = await supabase.rpc('app_create_invite', {

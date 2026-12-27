@@ -62,8 +62,15 @@ select assert(
   'authenticated cannot read the ledger'
 );
 
--- anon: the public insert policies, nothing to read
-select assert(has_table_privilege('anon', 'customer_feedback', 'insert'), 'anon may leave feedback');
+-- anon: nothing. The journey is written by the server (0022).
+select assert(not has_table_privilege('anon', 'customer_feedback', 'insert'), 'anon cannot write feedback directly');
+select assert(not has_table_privilege('anon', 'qr_scans', 'insert'), 'anon cannot write scans directly');
+select assert(not has_table_privilege('anon', 'customer_sessions', 'insert'), 'anon cannot write sessions directly');
+select assert(not has_table_privilege('authenticated', 'customer_feedback', 'insert'), 'a signed-in user cannot write feedback directly');
+select assert(not has_table_privilege('authenticated', 'organization_members', 'insert'), 'nobody adds a member without an invitation');
+select assert(has_column_privilege('authenticated', 'organization_members', 'role', 'update'), 'roles stay editable, subject to the guard');
+select assert(not has_column_privilege('authenticated', 'organization_members', 'user_id', 'update'), 'a membership cannot be moved to another person');
+select assert(not has_column_privilege('authenticated', 'organization_members', 'organization_id', 'update'), 'a membership cannot be moved to another business');
 select assert(not has_table_privilege('anon', 'customer_feedback', 'select'), 'anon cannot read feedback');
 select assert(not has_table_privilege('anon', 'organization_members', 'select'), 'anon cannot read memberships');
 select assert(not has_table_privilege('anon', 'profiles', 'select'), 'anon cannot read profiles');

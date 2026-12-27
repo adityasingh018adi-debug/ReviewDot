@@ -67,7 +67,7 @@ const CAPABILITIES = [
     icon: MessageSquareWarning,
     title: 'Feedback routing',
     detail:
-      'Ratings of 3★ and below become private feedback with a status pipeline, so the outlet manager fixes it before it becomes a public review.',
+      'Ratings of 3★ and below reach the outlet team as private feedback with a status pipeline, so they can put it right — and the customer is still offered the public review links.',
   },
   {
     id: 'customers',
@@ -152,7 +152,7 @@ export function Product() {
             </h2>
             <p className="mt-4 text-[15px] leading-relaxed text-muted">
               A rating with no context is trivia. ReviewDot stamps every response with the outlet, the exact location
-              and the product it was about, so the dashboard can tell you what to fix and where.
+              and the product it was about, so the dashboard can tell you what to fix and where — for example:
             </p>
             <ul className="mt-6 space-y-3 text-[14px] text-ink-soft">
               {[

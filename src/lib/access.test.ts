@@ -110,3 +110,37 @@ describe('the role matrix the policies mirror', () => {
     expect(can('STAFF', 'outlet:update')).toBe(false)
   })
 })
+
+describe('team management mirrors app_guard_membership (0022)', () => {
+  it('an admin cannot touch owners or admins, or make anyone an admin', async () => {
+    const { assignableRoles, canRemoveMember, invitableRoles } = await import('./permissions')
+    expect(assignableRoles('ADMIN', 'OWNER', false)).toEqual([])
+    expect(assignableRoles('ADMIN', 'ADMIN', false)).toEqual([])
+    expect(assignableRoles('ADMIN', 'STAFF', false)).toEqual(['REGIONAL_MANAGER', 'OUTLET_MANAGER', 'STAFF'])
+    expect(canRemoveMember('ADMIN', 'ADMIN')).toBe(false)
+    expect(canRemoveMember('ADMIN', 'STAFF')).toBe(true)
+    expect(invitableRoles('ADMIN')).not.toContain('OWNER')
+    expect(invitableRoles('ADMIN')).not.toContain('ADMIN')
+  })
+
+  it('an owner manages everyone, but an owner is never removed directly', async () => {
+    const { assignableRoles, canRemoveMember, invitableRoles } = await import('./permissions')
+    expect(assignableRoles('OWNER', 'STAFF', false)).toContain('OWNER')
+    expect(canRemoveMember('OWNER', 'ADMIN')).toBe(true)
+    expect(canRemoveMember('OWNER', 'OWNER')).toBe(false)
+    expect(invitableRoles('OWNER')).toContain('OWNER')
+  })
+
+  it('nobody raises their own role, anyone may step down', async () => {
+    const { assignableRoles } = await import('./permissions')
+    expect(assignableRoles('ADMIN', 'ADMIN', true)).not.toContain('OWNER')
+    expect(assignableRoles('ADMIN', 'ADMIN', true)).toContain('STAFF')
+    expect(assignableRoles('STAFF', 'STAFF', true)).toEqual(['STAFF'])
+  })
+
+  it('staff and managers manage nobody', async () => {
+    const { assignableRoles, invitableRoles } = await import('./permissions')
+    expect(assignableRoles('OUTLET_MANAGER', 'STAFF', false)).toEqual([])
+    expect(invitableRoles('STAFF')).toEqual([])
+  })
+})

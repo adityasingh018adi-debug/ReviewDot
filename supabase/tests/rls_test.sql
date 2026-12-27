@@ -98,12 +98,26 @@ select assert((select count(*) from organizations) = 0, 'anonymous cannot read o
 select assert((select count(*) from outlets) = 0, 'anonymous cannot read outlets');
 select assert((select count(*) from qr_campaigns) = 0, 'anonymous cannot read campaigns');
 
--- a scan and feedback against a live campaign are allowed
-insert into qr_scans (organization_id, outlet_id, campaign_id)
-  values ('aaaaaaaa-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-00000000000a', 'c0000000-0000-0000-0000-00000000000a');
-insert into customer_feedback (organization_id, outlet_id, campaign_id, rating, comment)
-  values ('aaaaaaaa-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-00000000000a', 'c0000000-0000-0000-0000-00000000000a', 5, 'anon submission');
-select assert(true, 'anonymous may submit feedback through a live campaign');
+-- even against a live campaign, the public key cannot write the journey (0022)
+do $$
+begin
+  insert into qr_scans (organization_id, outlet_id, campaign_id)
+    values ('aaaaaaaa-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-00000000000a', 'c0000000-0000-0000-0000-00000000000a');
+  raise exception 'FAILED: anonymous wrote a scan directly';
+exception when insufficient_privilege then
+  raise notice 'ok  anonymous cannot write a scan directly';
+end;
+$$;
+do $$
+begin
+  insert into customer_feedback (organization_id, outlet_id, campaign_id, rating, comment)
+    select 'aaaaaaaa-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-00000000000a', 'c0000000-0000-0000-0000-00000000000a', 1, 'flood'
+    from generate_series(1, 500);
+  raise exception 'FAILED: anonymous flooded feedback directly';
+exception when insufficient_privilege then
+  raise notice 'ok  anonymous cannot flood feedback directly';
+end;
+$$;
 
 -- a paused campaign must reject submissions
 do $$
@@ -157,5 +171,40 @@ $$;
 set local role authenticated;
 set local request.jwt.claim.sub = '99999999-9999-9999-9999-999999999999';
 select assert((select count(*) from organizations) = 2, 'platform admin sees every organization');
+
+-- ---------------------------------------------------------------- rows follow their campaign (0022)
+
+-- Even the server cannot file a row from B's campaign under A's name: the
+-- trigger takes the business and outlet from the campaign, whatever was sent.
+reset role;
+set local role service_role;
+insert into customer_feedback (id, organization_id, outlet_id, campaign_id, rating, comment)
+  values ('e0000000-0000-0000-0000-0000000000aa', 'aaaaaaaa-0000-0000-0000-000000000001',
+          'a0000000-0000-0000-0000-00000000000a', 'c0000000-0000-0000-0000-00000000000b', 1, 'mislabelled');
+select assert(
+  (select organization_id from customer_feedback where id = 'e0000000-0000-0000-0000-0000000000aa')
+    = 'bbbbbbbb-0000-0000-0000-000000000002',
+  'feedback is filed under its campaign''s business, not the one claimed');
+select assert(
+  (select outlet_id from customer_feedback where id = 'e0000000-0000-0000-0000-0000000000aa')
+    = 'b0000000-0000-0000-0000-00000000000c',
+  'and under its campaign''s outlet');
+insert into qr_scans (id, organization_id, outlet_id, campaign_id)
+  values ('e0000000-0000-0000-0000-0000000000ab', 'aaaaaaaa-0000-0000-0000-000000000001',
+          'a0000000-0000-0000-0000-00000000000a', 'c0000000-0000-0000-0000-00000000000b');
+select assert(
+  (select organization_id from qr_scans where id = 'e0000000-0000-0000-0000-0000000000ab')
+    = 'bbbbbbbb-0000-0000-0000-000000000002',
+  'a scan is filed under its campaign''s business');
+do $$
+begin
+  insert into customer_feedback (organization_id, outlet_id, campaign_id, rating)
+    values ('aaaaaaaa-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-00000000000a',
+            'c0000000-0000-0000-0000-0000000000ff', 3);
+  raise exception 'FAILED: feedback for a campaign that does not exist';
+exception when foreign_key_violation then
+  raise notice 'ok  feedback for an unknown campaign is refused';
+end;
+$$;
 
 rollback;

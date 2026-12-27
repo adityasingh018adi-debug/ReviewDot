@@ -34,6 +34,30 @@ export type ScanContext = {
   writer: ReviewWriterSettings
 }
 
+/**
+ * What the customer's browser receives. Names and links only: the campaign,
+ * business and outlet ids stay on the server, because every journey step
+ * re-resolves them from the public code anyway, and ids in page HTML were what
+ * made direct writes to another business possible (audit finding C1).
+ */
+export type PublicScanContext = Pick<
+  ScanContext,
+  'organizationName' | 'outletName' | 'outletCity' | 'placement' | 'productName' | 'productEmoji' | 'destinations' | 'writer'
+>
+
+export function toPublicScanContext(context: ScanContext): PublicScanContext {
+  return {
+    organizationName: context.organizationName,
+    outletName: context.outletName,
+    outletCity: context.outletCity,
+    placement: context.placement,
+    productName: context.productName,
+    productEmoji: context.productEmoji,
+    destinations: context.destinations.map(({ kind, label, url }) => ({ kind, label, url })),
+    writer: context.writer,
+  }
+}
+
 export type ScanLookup =
   | { status: 'ok'; context: ScanContext }
   | { status: 'not-found' }

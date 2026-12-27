@@ -22,6 +22,7 @@ export default async function Page() {
       invites={invites}
       currentUserId={workspace?.user.id ?? 'demo-user'}
       canManageTeam={context.can('team:manage')}
+      actorRole={context.role}
     />
   )
 }
