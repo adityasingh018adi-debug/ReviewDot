@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import { notFound } from 'next/navigation'
 import { ArrowLeft, QrCode } from 'lucide-react'
 import { ReviewFlow } from '@/components/review/ReviewFlow'
 import { LogoMark } from '@/components/ui/Logo'
@@ -23,21 +24,16 @@ export default async function ScanPage({ params }: { params: Promise<{ code: str
   const { code } = await params
   const lookup = await resolveScan(code)
 
-  if (lookup.status !== 'ok') {
+  // Unknown and retired codes answer 404 (not-found.tsx beside this file), so
+  // crawlers and link checkers see them as gone. They share one message: which
+  // of the two it was would tell a stranger that a code once existed.
+  if (lookup.status === 'not-found' || lookup.status === 'archived') notFound()
+
+  if (lookup.status === 'paused') {
     const copy = {
-      'not-found': {
-        title: "This code isn't active",
-        detail: 'The code you scanned does not exist. Ask the team for an up-to-date one.',
-      },
-      paused: {
-        title: 'This code is paused',
-        detail: 'The business has paused feedback here for now. Nothing you scanned was recorded.',
-      },
-      archived: {
-        title: 'This code has been retired',
-        detail: 'This QR code is no longer in use.',
-      },
-    }[lookup.status]
+      title: 'This code is paused',
+      detail: 'The business has paused feedback here for now. Nothing you scanned was recorded.',
+    }
 
     return (
       <div className="grid min-h-[100dvh] place-items-center bg-canvas px-6">

@@ -11,6 +11,8 @@ const redirect = vi.fn((path: string) => {
 })
 vi.mock('next/navigation', () => ({ redirect }))
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
+// limits are tested in auth-limits.test.ts; here every attempt is allowed
+vi.mock('@/services/auth-limits.server', () => ({ authLimit: async () => null }))
 
 const signInWithOtp = vi.fn()
 const verifyOtp = vi.fn()

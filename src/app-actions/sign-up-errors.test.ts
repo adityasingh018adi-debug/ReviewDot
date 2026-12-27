@@ -8,6 +8,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('next/navigation', () => ({ redirect: vi.fn() }))
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
+// limits are tested in auth-limits.test.ts; here every attempt is allowed
+vi.mock('@/services/auth-limits.server', () => ({ authLimit: async () => null }))
 const signUp = vi.fn()
 vi.mock('@/services/supabase.server', () => ({ serverClient: async () => ({ auth: { signUp } }) }))
 vi.mock('@/services/auth.server', () => ({ ACTIVE_ORG_COOKIE: 'reviewdot-org', SupabaseAuthService: class {} }))

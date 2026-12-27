@@ -57,8 +57,25 @@ describe('createRateLimiter', () => {
 })
 
 describe('clientIp', () => {
-  it('takes the first entry of x-forwarded-for', () => {
-    expect(clientIp(new Headers({ 'x-forwarded-for': '203.0.113.7, 10.0.0.1' }))).toBe('203.0.113.7')
+  it('reads the address our proxy appended, not what the client sent', () => {
+    // client claims 1.2.3.4; Hostinger appends the address it actually saw
+    expect(clientIp(new Headers({ 'x-forwarded-for': '1.2.3.4, 203.0.113.7' }))).toBe('203.0.113.7')
+    expect(clientIp(new Headers({ 'x-forwarded-for': '203.0.113.7' }))).toBe('203.0.113.7')
+  })
+
+  it('a forged header cannot mint a fresh bucket per request', () => {
+    const seen = new Set(
+      ['9.9.9.1', '9.9.9.2', '9.9.9.3'].map((fake) =>
+        clientIp(new Headers({ 'x-forwarded-for': `${fake}, 203.0.113.7` })),
+      ),
+    )
+    expect([...seen]).toEqual(['203.0.113.7'])
+  })
+
+  it('counts back by the configured number of proxies', () => {
+    const headers = new Headers({ 'x-forwarded-for': '1.2.3.4, 203.0.113.7, 10.0.0.2' })
+    expect(clientIp(headers, 2)).toBe('203.0.113.7')
+    expect(clientIp(headers, 9)).toBe('1.2.3.4')
   })
 
   it('falls back to x-real-ip, then to a constant', () => {

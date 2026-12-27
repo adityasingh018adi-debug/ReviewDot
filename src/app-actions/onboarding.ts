@@ -6,6 +6,7 @@ import { after } from 'next/server'
 import { notifyNewBusiness } from '@/services/notifications.server'
 import { serverClient } from '@/services/supabase.server'
 import { isSupabaseConfigured } from '@/services/supabase'
+import { reportError } from '@/lib/observability'
 
 /**
  * Creating the first workspace.
@@ -49,7 +50,12 @@ export async function createWorkspaceAction(form: FormData): Promise<OnboardingR
     if (error.code === '23505') {
       return { error: 'This account already has a workspace.' }
     }
-    return { error: error.message }
+    if (error.code === '28000') return { error: 'Your session has ended. Sign in again to continue.' }
+    if (error.code === '22023') return { error: 'Enter your business and outlet names.' }
+    // Anything else is ours to fix, not the user's to read: a raw database
+    // message names tables and constraints (audit L1/L2 follow-up).
+    reportError('onboarding.create', error.message, { code: error.code })
+    return { error: 'We could not create your workspace just now. Please try again in a minute.' }
   }
 
   if (typeof organizationId === 'string') after(() => notifyNewBusiness(organizationId))

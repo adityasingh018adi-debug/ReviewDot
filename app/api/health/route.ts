@@ -1,59 +1,43 @@
 import { NextResponse } from 'next/server'
-import { cookies, headers } from 'next/headers'
+import { headers } from 'next/headers'
 import { appMode } from '@/lib/app-mode'
 import { BUILD_LABEL } from '@/lib/build-info'
-import { supabaseUrlShape } from '@/lib/supabase-url'
 
 /**
- * What this deployment actually is, from the outside.
+ * What this deployment is, from the outside: which build is live, which mode
+ * it runs in, and whether it has what it needs to serve. Enough to confirm a
+ * deploy landed, and nothing an attacker can use.
  *
- * Three questions kept coming back unanswerable from a chat window: is the new
- * code live, is it configured, and does the browser's session cookie survive
- * the trip. This answers all three in one GET.
+ * It used to list every secret by name with whether it was set, and echo the
+ * caller's host headers and cookie names (audit L1). That was for diagnosing
+ * the sign-in problems and has done its job. `ready` folds the configuration
+ * into one answer; which variable is missing is in the server log, not here.
  *
- * It reports no secret and nothing about anyone else: booleans for whether
- * variables are set (never their values), the host and protocol the caller's
- * own request arrived with, and the *names* of the Supabase cookies that
- * request carried. A caller learns only what they already sent.
- *
- * The cookie check is the pointed one. Supabase writes its session cookie with
- * no `domain`, so it is host-only: set on reviewdot.in, it is not sent to
- * www.reviewdot.in. A deployment that redirects between the two loses the
- * session on every sign-in, which looks exactly like a rejected password.
- * Compare `request.host` here against the host you signed in on.
+ * `forwardedHops` is how many addresses this request's x-forwarded-for carried
+ * — a count, never an address. It confirms how many proxies stand in front of
+ * the app, which TRUSTED_PROXY_HOPS must match (see clientIp).
  */
 export const dynamic = 'force-dynamic'
 
+const REQUIRED = [
+  'NEXT_PUBLIC_SUPABASE_URL',
+  'NEXT_PUBLIC_SUPABASE_ANON_KEY',
+  'SUPABASE_SERVICE_ROLE_KEY',
+  'NEXT_PUBLIC_SITE_URL',
+  'VISITOR_SALT',
+] as const
+
 export async function GET() {
   const head = await headers()
-  const store = await cookies()
-
-  const set = (name: string) => Boolean(process.env[name]?.trim())
+  const missing = REQUIRED.filter((name) => !process.env[name]?.trim())
+  if (missing.length) console.warn(JSON.stringify({ scope: 'health', missing }))
 
   return NextResponse.json(
     {
       build: BUILD_LABEL,
       mode: appMode(),
-      env: {
-        NEXT_PUBLIC_SUPABASE_URL: set('NEXT_PUBLIC_SUPABASE_URL'),
-        // 'corrected' means the value carries a path (e.g. /rest/v1) the app strips
-        supabaseUrlShape: supabaseUrlShape(process.env.NEXT_PUBLIC_SUPABASE_URL),
-        NEXT_PUBLIC_SUPABASE_ANON_KEY: set('NEXT_PUBLIC_SUPABASE_ANON_KEY'),
-        SUPABASE_SERVICE_ROLE_KEY: set('SUPABASE_SERVICE_ROLE_KEY'),
-        ANTHROPIC_API_KEY: set('ANTHROPIC_API_KEY'),
-        NEXT_PUBLIC_SITE_URL: process.env.NEXT_PUBLIC_SITE_URL?.trim() || null,
-        VISITOR_SALT: set('VISITOR_SALT'),
-      },
-      request: {
-        host: head.get('host'),
-        forwardedHost: head.get('x-forwarded-host'),
-        forwardedProto: head.get('x-forwarded-proto'),
-      },
-      // names only — never values
-      authCookies: store
-        .getAll()
-        .map((cookie) => cookie.name)
-        .filter((name) => name.startsWith('sb-')),
+      ready: missing.length === 0,
+      forwardedHops: (head.get('x-forwarded-for') ?? '').split(',').filter((part) => part.trim()).length,
       checkedAt: new Date().toISOString(),
     },
     { headers: { 'cache-control': 'no-store' } },

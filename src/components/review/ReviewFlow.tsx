@@ -219,6 +219,8 @@ export function ReviewFlow({
           businessName: context.organizationName,
           outletName: context.outletName,
           productName: context.productName,
+          publicId,
+          sessionId: sessionId ?? undefined,
           tone: chosenMood,
           length: chosenLength,
           language: chosenLanguage,
@@ -345,6 +347,8 @@ export function ReviewFlow({
           businessName: context.organizationName,
           outletName: context.outletName,
           productName: context.productName,
+          publicId,
+          sessionId: sessionId ?? undefined,
           format: 'caption',
         }),
       })

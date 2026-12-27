@@ -36,8 +36,9 @@ export type QuotaVerdict = {
 
 const ALLOWED: QuotaVerdict = { allowed: true, used: 0, limit: UNLIMITED, remaining: null }
 
-async function planLimitsFor(organizationId: string) {
-  const supabase = await serverClient()
+type Client = Awaited<ReturnType<typeof serverClient>> | ReturnType<typeof serviceClient>
+
+async function planLimitsFor(organizationId: string, supabase: Client) {
   const { data } = await supabase
     .from('subscriptions')
     .select('plan_code, plans (limits)')
@@ -51,8 +52,7 @@ async function planLimitsFor(organizationId: string) {
   return (row?.plans?.limits as Record<string, number> | undefined) ?? planByCode(row?.plan_code ?? 'FREE')?.limits ?? PLANS.FREE.limits
 }
 
-async function usageFor(organizationId: string): Promise<Map<string, number>> {
-  const supabase = await serverClient()
+async function usageFor(organizationId: string, supabase: Client): Promise<Map<string, number>> {
   const { data, error } = await supabase.rpc('app_quota_usage', { p_org: organizationId })
   if (error) throw error
   return new Map(
@@ -63,12 +63,30 @@ async function usageFor(organizationId: string): Promise<Map<string, number>> {
   )
 }
 
-/** Whether one more of `metric` may be created right now. */
+/** Whether one more of `metric` may be created right now, as the signed-in user sees it. */
 export async function checkQuota(organizationId: string, metric: QuotaKey): Promise<QuotaVerdict> {
   if (!isSupabaseConfigured()) return ALLOWED
+  return verdictFor(organizationId, metric, await serverClient())
+}
 
+/**
+ * The same check for the anonymous scan path. A customer has no session, so
+ * through their client the business's plan and meter are invisible: the plan
+ * read as FREE and usage as zero, and the check always passed. The organization
+ * here is never the caller's choice — it comes from the campaign the server
+ * resolved from the public code.
+ */
+export async function checkQuotaForCampaign(organizationId: string, metric: QuotaKey): Promise<QuotaVerdict> {
+  if (!isSupabaseConfigured()) return ALLOWED
+  return verdictFor(organizationId, metric, serviceClient())
+}
+
+async function verdictFor(organizationId: string, metric: QuotaKey, supabase: Client): Promise<QuotaVerdict> {
   try {
-    const [limits, usage] = await Promise.all([planLimitsFor(organizationId), usageFor(organizationId)])
+    const [limits, usage] = await Promise.all([
+      planLimitsFor(organizationId, supabase),
+      usageFor(organizationId, supabase),
+    ])
     const limit = Number(limits[metric] ?? UNLIMITED)
     if (limit === UNLIMITED) return ALLOWED
 

@@ -250,8 +250,22 @@ deploy.
   request body and interpolate it into the system prompt, unauthenticated.
   Never reintroduce a path where client text reaches a system prompt.
 - `/api/ai/review` stays public because customers scanning a code have no
-  account; `/api/ai/response` and `/api/ai/assistant` require one and are rate
-  limited per user.
+  account — but a customer's draft is **bound to the journey**
+  (`review-journey.server.ts`): a live code, the scan session that page view
+  opened (same campaign, under 3 hours old), a 4–5★ rating, and room in the
+  business's AI allowance (`checkQuotaForCampaign`, service role — through the
+  anonymous client the plan and meter are invisible and the check always passed).
+  Prompt names come from the campaign. Without a code it is the /product demo:
+  6 an hour per address, 300 a day site-wide. `/api/ai/response` and
+  `/api/ai/assistant` require a session and are rate limited per user. Every
+  Claude call has a timeout (20s for a waiting customer, no retry).
+- `clientIp()` reads `x-forwarded-for` from the **right**, `TRUSTED_PROXY_HOPS`
+  entries in (default 1). The left end is whatever the client sent.
+- Sign-in paths are limited per address **and** per hashed email
+  (`auth-limits.server.ts`), so one script cannot spend the project's mail quota
+  and lock everyone out, and no inbox can be flooded with codes.
+- `/api/health` says only build, mode, `ready` and `forwardedHops`. Unknown and
+  retired scan codes answer 404 (`app/r/[code]/not-found.tsx`); paused stays 200.
 - API route payloads parse through `src/lib/schemas.ts` (zod). Server actions
   take flat form data through their own `field()` helper — wrapping that in a
   schema would be ceremony. Nested payloads get a schema because nested is where

@@ -28,7 +28,9 @@ export class ClaudeReviewService implements AIReviewService {
 
   async draftReview(input: ReviewDraftInput): Promise<ReviewDraft> {
     try {
-      const client = new Anthropic({ apiKey: this.apiKey })
+      // A customer is waiting at a table: one attempt, 20 seconds, then their
+      // own words (the fallback) rather than a spinner.
+      const client = new Anthropic({ apiKey: this.apiKey, timeout: 20_000, maxRetries: 0 })
       const caption = input.format === 'caption'
       const message = await client.messages.create({
         model: this.model,

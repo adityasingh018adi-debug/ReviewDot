@@ -79,7 +79,8 @@ export async function POST(request: Request) {
 
   try {
     const { default: Anthropic } = await import('@anthropic-ai/sdk')
-    const client = new Anthropic({ apiKey })
+    // Bounded so a slow model call cannot hold a request open indefinitely.
+    const client = new Anthropic({ apiKey, timeout: 30_000, maxRetries: 1 })
     const message = await client.messages.create({
       model: 'claude-sonnet-5',
       max_tokens: 400,

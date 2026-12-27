@@ -28,6 +28,8 @@ export type ErrorScope =
   | 'quota.check'
   | 'org.approval'
   | 'mail.send'
+  | 'onboarding.create'
+  | 'auth.limit'
   | 'notify'
   | 'auth.cookie'
 

@@ -179,8 +179,22 @@ test.describe('customer experience', () => {
   })
 
   test('an unknown code never reveals a business', async ({ page }) => {
-    await page.goto('/r/definitely-not-a-real-code')
+    const response = await page.goto('/r/definitely-not-a-real-code')
+    expect(response?.status()).toBe(404)
     await expect(page.getByRole('heading', { name: "This code isn't active" })).toBeVisible()
+  })
+
+  test('the draft endpoint refuses calls that are not a real journey', async ({ request }) => {
+    const base = { comment: 'Lovely coffee and quick service.', tags: [] }
+    // a code that does not exist
+    const unknown = await request.post('/api/ai/review', { data: { ...base, rating: 5, publicId: 'nope-not-real' } })
+    expect(unknown.status()).toBe(404)
+    // a real code, but 1–3★: those customers go to the team, with no draft
+    const low = await request.post('/api/ai/review', { data: { ...base, rating: 2, publicId: 'demo' } })
+    expect(low.status()).toBe(403)
+    // and the journey itself still drafts
+    const ok = await request.post('/api/ai/review', { data: { ...base, rating: 5, publicId: 'demo' } })
+    expect(ok.status()).toBe(200)
   })
 })
 

@@ -7,6 +7,7 @@ import { serverClient } from '@/services/supabase.server'
 import { ACTIVE_ORG_COOKIE, SupabaseAuthService } from '@/services/auth.server'
 import { isSupabaseConfigured } from '@/services/supabase'
 import { absoluteUrl, safeNextPath } from '@/lib/site-url'
+import { authLimit } from '@/services/auth-limits.server'
 
 /**
  * Authentication, as server actions.
@@ -49,6 +50,9 @@ export async function signUpAction(form: FormData): Promise<AuthResult> {
   const invalid = validate(email, password)
   if (invalid) return { error: invalid }
 
+  const limited = await authLimit('sign-up', email)
+  if (limited) return { error: limited }
+
   // Where to land afterwards. Onboarding for someone starting a business of
   // their own; the invitation they came from, if they came from one. Anything
   // that would leave the site is refused by safeNextPath.
@@ -79,6 +83,9 @@ export async function signInAction(form: FormData): Promise<AuthResult> {
   const email = field(form, 'email').toLowerCase()
   const password = field(form, 'password')
   if (!email || !password) return { error: 'Enter your email and password.' }
+
+  const limited = await authLimit('password', email)
+  if (limited) return { error: limited }
 
   const supabase = await serverClient()
   const { data, error } = await supabase.auth.signInWithPassword({ email, password })
@@ -244,6 +251,9 @@ export async function requestEmailCodeAction(form: FormData): Promise<AuthResult
   const fullName = field(form, 'fullName')
   const next = safeNextPath(field(form, 'next'), '')
 
+  const limited = await authLimit('code-request', email)
+  if (limited) return { error: limited }
+
   const supabase = await serverClient()
   const { error } = await supabase.auth.signInWithOtp({
     email,
@@ -288,6 +298,9 @@ export async function verifyEmailCodeAction(form: FormData): Promise<AuthResult>
   const token = field(form, 'token').replace(/\D/g, '')
   if (!email) return { error: 'Enter your email address first.' }
   if (token.length < 6 || token.length > 10) return { error: 'Enter the code from the email.' }
+
+  const limited = await authLimit('code-verify', email)
+  if (limited) return { error: limited }
 
   const supabase = await serverClient()
   const { data, error } = await supabase.auth.verifyOtp({ email, token, type: 'email' })
@@ -335,6 +348,9 @@ export async function requestPasswordResetAction(form: FormData): Promise<AuthRe
 
   const email = field(form, 'email').toLowerCase()
   if (!email || !email.includes('@')) return { error: 'Enter a valid email address.' }
+
+  const limited = await authLimit('reset', email)
+  if (limited) return { error: limited }
 
   const supabase = await serverClient()
   await supabase.auth.resetPasswordForEmail(email, {

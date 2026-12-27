@@ -79,10 +79,23 @@ export const limiter = createRateLimiter()
  * The caller's address, as far as we can tell behind a proxy.
  *
  * Used only as a rate-limit key and as an input to the visitor hash — never
- * stored. `x-forwarded-for` is client-settable when no proxy overwrites it, so
- * this is a best-effort bucket, not an identity.
+ * stored. Proxies append the address they received the request from to the
+ * *right* of `x-forwarded-for`; anything to the left of that came from the
+ * client and can say anything. So the address is read `hops` entries from the
+ * right, where `hops` is how many proxies we run behind (TRUSTED_PROXY_HOPS,
+ * default 1: Hostinger's front end). Reading the left-most value let anyone
+ * pick a fresh address per request and walk past every limit (audit H4).
  */
-export function clientIp(headers: Headers): string {
-  const forwarded = headers.get('x-forwarded-for')?.split(',')[0]?.trim()
-  return forwarded || headers.get('x-real-ip')?.trim() || 'unknown'
+export function clientIp(headers: Headers, hops = trustedHops()): string {
+  const chain = (headers.get('x-forwarded-for') ?? '')
+    .split(',')
+    .map((entry) => entry.trim())
+    .filter(Boolean)
+  if (chain.length) return chain[Math.max(0, chain.length - hops)]!
+  return headers.get('x-real-ip')?.trim() || 'unknown'
+}
+
+function trustedHops(): number {
+  const value = Number(process.env.TRUSTED_PROXY_HOPS)
+  return Number.isInteger(value) && value >= 1 && value <= 5 ? value : 1
 }

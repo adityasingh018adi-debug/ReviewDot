@@ -31,6 +31,10 @@ export const reviewDraftSchema = z.object({
   length: z.enum(['short', 'medium', 'detailed']).default('medium'),
   language: z.enum(['en', 'hinglish', 'hi']).default('en'),
   format: z.enum(['review', 'caption']).default('review'),
+  /** The scanned code. With it, the draft is a customer's and is bound to that journey. */
+  publicId: bounded(64).min(1).optional(),
+  /** The session the scan page opened. Required with publicId on a live deployment. */
+  sessionId: z.string().uuid().optional(),
 })
 
 export const responseDraftSchema = z.object({

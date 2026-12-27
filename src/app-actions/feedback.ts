@@ -8,7 +8,7 @@ import { serviceClient } from '@/services/supabase.server'
 import { resolveScan, type ScanContext } from '@/services/scan-context'
 import { trimHeader, visitorHash } from '@/services/visitor.server'
 import { attempt, reportError } from '@/lib/observability'
-import { checkQuota, recordUsage } from '@/services/quota.server'
+import { checkQuotaForCampaign, recordUsage } from '@/services/quota.server'
 import { clientIp } from '@/lib/rate-limit'
 import { checkLimit } from '@/services/rate-limit.server'
 import type { DestinationKind, ReviewEventKind } from '@/services/types'
@@ -224,7 +224,7 @@ export async function saveDraft(
   // Over the monthly allowance the draft is still shown to the customer — they
   // are mid-journey and the business's billing is not their problem — but it is
   // not stored, and nothing is metered for it.
-  const quota = await checkQuota(context.organizationId, 'ai_drafts_per_month')
+  const quota = await checkQuotaForCampaign(context.organizationId, 'ai_drafts_per_month')
   if (!quota.allowed) {
     reportError('draft.save', 'AI draft quota reached', {
       organizationId: context.organizationId,
